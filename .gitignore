@@ -10,3 +10,11 @@
 !/js/
 !/src/
 !/vendor/
+!/android/
+!/.github/
+
+# служебные файлы сборки Android (index.html копируется в assets при сборке)
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+/android/app/src/main/assets/
