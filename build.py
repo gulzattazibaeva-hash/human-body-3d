@@ -1,0 +1,107 @@
+"""
+Сборка автономного index.html (открывается двойным щелчком, без сервера и без интернета).
+
+Почему так: Chrome не разрешает странице, открытой как файл (file://), загружать
+соседние JS-модули. Поэтому весь код (Three.js, наши модули, стили) встраивается
+прямо в index.html: модули передаются через importmap в виде data:-адресов.
+
+Исходники для редактирования: src/page.html, css/style.css, js/*.js, vendor/three/*.js
+После правок запустите:  python build.py
+"""
+import base64, re, pathlib
+
+ROOT = pathlib.Path(__file__).parent
+
+def data_url(text: str) -> str:
+    return 'data:text/javascript;charset=utf-8;base64,' + base64.b64encode(text.encode('utf-8')).decode('ascii')
+
+def read(p): return (ROOT / p).read_text(encoding='utf-8')
+
+def local_imports(code: str) -> str:
+    # './geometry.js' -> 'hb/geometry.js' (имя из importmap)
+    return re.sub(r"from '\./([\w-]+\.js)'", r"from 'hb/\1'", code)
+
+imports = {
+    'three': data_url(read('vendor/three/three.module.js')),
+    'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
+    'three/addons/environments/RoomEnvironment.js': data_url(read('vendor/three/RoomEnvironment.js')),
+    'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
+}
+for name in ['geometry.js', 'data.js', 'face.js', 'body.js', 'quiz.js']:
+    imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
+
+importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
+main = local_imports(read('js/main.js')).replace('</script', '<\\/script')
+css = read('css/style.css')
+
+page = read('src/page.html')
+page = re.sub(r'<link rel="stylesheet" href="css/style.css" />', lambda m: f'<style>\n{css}\n</style>', page)
+page = re.sub(r'<script type="importmap">.*?</script>', lambda m: f'<script type="importmap">\n{importmap}\n</script>', page, flags=re.S)
+page = page.replace('<script type="module" src="js/main.js"></script>', f'<script type="module">\n{main}\n</script>')
+assert 'src="js/main.js"' not in page and 'css/style.css' not in page, 'шаблон не распознан'
+
+(ROOT / 'index.html').write_text(page, encoding='utf-8')
+print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024, 2), 'МБ')
+
+
+# ---------------------------------------------------------------------------
+#  Вариант для публикации по ссылке (claude.ai Artifact): dist/artifact.html
+#  Three.js берётся с разрешённого CDN (jsDelivr), а весь наш код собран в один
+#  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
+# ---------------------------------------------------------------------------
+CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
+order = ['geometry', 'data', 'face', 'body', 'quiz', 'main']
+three_named = {}            # источник -> набор имён
+blocks = []
+for name in order:
+    code = read(f'js/{name}.js')
+    # импорты из three
+    for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'(three/addons/[^']+)';", code):
+        three_named.setdefault(m.group(2), set()).update(n.strip() for n in m.group(1).split(',') if n.strip())
+    code = re.sub(r"import\s*\*\s*as\s+THREE\s+from\s*'three';\n?", '', code)
+    code = re.sub(r"import\s*\{[^}]*\}\s*from\s*'three/addons/[^']+';\n?", '', code)
+    # локальные импорты -> деструктуризация из уже собранных модулей
+    def repl(m):
+        names = [n.strip() for n in m.group(1).split(',') if n.strip()]
+        return f"const {{ {', '.join(names)} }} = __m_{m.group(2)};\n"
+    code = re.sub(r"import\s*\{([^}]*)\}\s*from\s*'\./(\w+)\.js';\n?", repl, code)
+    exports = re.findall(r'^export\s+(?:function|const|let|class)\s+(\w+)', code, flags=re.M)
+    code = re.sub(r'^export\s+', '', code, flags=re.M)
+    blocks.append(f"const __m_{name} = (() => {{\n{code}\nreturn {{ {', '.join(exports)} }};\n}})();")
+
+head_imports = ["import * as THREE from 'three';"]
+for src, names in three_named.items():
+    head_imports.append(f"import {{ {', '.join(sorted(names))} }} from '{src}';")
+bundle = '\n'.join(head_imports) + '\n\n' + '\n\n'.join(blocks)
+bundle = bundle.replace('</script', '<\\/script')
+assert "from './" not in bundle
+
+art_map = '{ "imports": { "three": "' + CDN + 'build/three.module.js", "three/addons/": "' + CDN + 'examples/jsm/" } }'
+src = read('src/page.html')
+body_html = re.search(r'<body>(.*)</body>', src, flags=re.S).group(1)
+body_html = body_html.replace('<script type="module" src="js/main.js"></script>', '')
+fonts = re.search(r'<link href="https://fonts.googleapis.com[^>]*>', src).group(0)
+artifact = f'''<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Human Body 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Интерактивная 3D-энциклопедия анатомии человека">
+{fonts}
+<style>
+{css}
+</style>
+<script type="importmap">{art_map}</script>
+</head>
+<body>
+{body_html}
+<script type="module">
+{bundle}
+</script>
+</body>
+</html>
+'''
+(ROOT / 'dist').mkdir(exist_ok=True)
+(ROOT / 'dist' / 'artifact.html').write_text(artifact, encoding='utf-8')
+print('dist/artifact.html собран:', round(len(artifact.encode('utf-8')) / 1024, 0), 'КБ')

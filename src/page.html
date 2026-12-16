@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Human Body 3D — интерактивная анатомия</title>
+  <meta name="description" content="Интерактивная 3D-энциклопедия анатомии человека: органы, скелет, мышцы, сосуды и нервы." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn only-mobile" id="toggleLeft" aria-label="Панель слоёв">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="6" r="3.2"/>
+        <path d="M16 10.5c-3.6 0-6 1.6-6 4.6v5.4h2.4V30h7.2v-9.5H22v-5.4c0-3-2.4-4.6-6-4.6z"/>
+      </svg>
+      <div>
+        <b>HUMAN BODY 3D</b>
+        <span>Интерактивная анатомия человека</span>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="atlas" role="tab">3D‑атлас</button>
+      <button class="tab" data-view="quiz" role="tab"><span class="t-long">Проверь свои знания</span><span class="t-short">Викторина</span></button>
+    </nav>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="search" type="search" placeholder="Поиск: сердце, бедренная кость, аорта…" autocomplete="off" aria-label="Поиск структур" />
+      <ul id="searchResults" class="search-results" role="listbox"></ul>
+    </div>
+  </header>
+
+  <main id="atlas" class="view active">
+    <aside id="left" class="panel left">
+      <section>
+        <h3>Слои организма</h3>
+        <div id="layers" class="layers"></div>
+        <div class="btn-row">
+          <button id="showAll" class="btn">Показать всё</button>
+          <button id="hideAll" class="btn">Скрыть всё</button>
+        </div>
+      </section>
+      <section>
+        <h3>Быстрые режимы</h3>
+        <div id="presets" class="chips"></div>
+      </section>
+      <section>
+        <h3>Прозрачность</h3>
+        <label class="slider"><span>Кожа</span><input id="skinOpacity" type="range" min="0" max="1" step="0.01" value="1"><output id="skinOpacityOut">100%</output></label>
+        <label class="slider"><span>Мышцы</span><input id="muscleOpacity" type="range" min="0" max="1" step="0.01" value="1"><output id="muscleOpacityOut">100%</output></label>
+      </section>
+      <section>
+        <h3>Вид и анимация</h3>
+        <label class="switch" title="Когда включены внутренние слои, одежда становится почти прозрачной"><input id="optClothes" type="checkbox" checked><i></i><span>Одежда</span></label>
+        <label class="switch"><input id="optLabels" type="checkbox" checked><i></i><span>Подписи структур</span></label>
+        <label class="switch"><input id="optFlow" type="checkbox" checked><i></i><span>Движение крови</span></label>
+        <label class="switch"><input id="optLife" type="checkbox" checked><i></i><span>Сердцебиение и дыхание</span></label>
+        <label class="switch"><input id="optRotate" type="checkbox"><i></i><span>Автовращение</span></label>
+        <div class="btn-row four">
+          <button class="btn sm" data-cam="front">Спереди</button>
+          <button class="btn sm" data-cam="back">Сзади</button>
+          <button class="btn sm" data-cam="left">Слева</button>
+          <button class="btn sm" data-cam="right">Справа</button>
+        </div>
+        <button id="resetView" class="btn wide accent">⟲ Вернуть исходный вид</button>
+        <button id="showHidden" class="btn wide" hidden>Показать скрытые объекты</button>
+      </section>
+      <section>
+        <h3>Все структуры <small id="structCount"></small></h3>
+        <div id="tree" class="tree"></div>
+      </section>
+    </aside>
+
+    <div id="stage" class="stage">
+      <canvas id="canvas"></canvas>
+      <div id="labels" class="labels"></div>
+      <div id="tooltip" class="tooltip" hidden></div>
+      <div id="isoBanner" class="iso-banner" hidden></div>
+      <div id="emptyHint" class="empty-hint" hidden>Все слои скрыты. Включите слой слева или нажмите «Показать всё».</div>
+      <div class="hint">
+        <span><kbd>ЛКМ</kbd> вращать</span>
+        <span><kbd>Колесо</kbd> масштаб</span>
+        <span><kbd>ПКМ</kbd> сдвиг</span>
+        <span><kbd>Клик</kbd> выбрать</span>
+        <span><kbd>Esc</kbd> сброс выбора</span>
+      </div>
+      <div id="legend" class="legend" hidden>
+        <span><i style="background:#d42a36"></i>богатая кислородом кровь</span>
+        <span><i style="background:#2f56c9"></i>бедная кислородом кровь</span>
+        <small>Цвет отражает насыщение крови кислородом, а не реальный цвет сосудов</small>
+      </div>
+      <div id="toast" class="toast"></div>
+      <div id="loading" class="loading"><div class="spinner"></div><p>Сборка анатомической модели…</p></div>
+    </div>
+
+    <aside id="info" class="panel info" aria-live="polite">
+      <div class="info-empty" id="infoEmpty">
+        <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+        <h4>Выберите структуру</h4>
+        <p>Нажмите на любой орган, кость, мышцу, сосуд или нерв на модели, воспользуйтесь поиском или списком слева.</p>
+      </div>
+      <div id="infoBody" hidden></div>
+    </aside>
+  </main>
+
+  <section id="quiz" class="view quiz-view"></section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

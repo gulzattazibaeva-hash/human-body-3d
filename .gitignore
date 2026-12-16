@@ -1,0 +1,12 @@
+# В этой папке лежат и другие проекты — в репозиторий попадает только Human Body 3D.
+/*
+!/.gitignore
+!/README.md
+!/index.html
+!/build.py
+!/build_exe.py
+!/start.bat
+!/css/
+!/js/
+!/src/
+!/vendor/
