@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Human Body 3D — интерактивная анатомия</title>
-  <meta name="description" content="Интерактивная 3D-энциклопедия анатомии человека: органы, скелет, мышцы, сосуды и нервы." />
+  <title>Human Body Lab — интерактивная анатомия</title>
+  <meta name="description" content="Human Body Lab: интерактивная 3D-анатомия человека и учебные сценарии — травмы, 10 болезней и возраст от 1 до 100 лет." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
@@ -28,12 +28,13 @@
         <path d="M16 10.5c-3.6 0-6 1.6-6 4.6v5.4h2.4V30h7.2v-9.5H22v-5.4c0-3-2.4-4.6-6-4.6z"/>
       </svg>
       <div>
-        <b>HUMAN BODY 3D</b>
-        <span>Интерактивная анатомия человека</span>
+        <b>HUMAN BODY LAB</b>
+        <span>3D‑анатомия и учебные сценарии</span>
       </div>
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-view="atlas" role="tab">3D‑атлас</button>
+      <button class="tab lab-tab" data-view="lab" role="tab"><span class="t-long">Лаборатория</span><span class="t-short">Лаб</span></button>
       <button class="tab" data-view="quiz" role="tab"><span class="t-long">Проверь свои знания</span><span class="t-short">Викторина</span></button>
     </nav>
     <div class="search">
@@ -53,7 +54,7 @@
           <button id="hideAll" class="btn">Скрыть всё</button>
         </div>
       </section>
-      <section>
+      <section class="atlas-only">
         <h3>Быстрые режимы</h3>
         <div id="presets" class="chips"></div>
       </section>
@@ -78,7 +79,7 @@
         <button id="resetView" class="btn wide accent">⟲ Вернуть исходный вид</button>
         <button id="showHidden" class="btn wide" hidden>Показать скрытые объекты</button>
       </section>
-      <section>
+      <section class="atlas-only">
         <h3>Все структуры <small id="structCount"></small></h3>
         <div id="tree" class="tree"></div>
       </section>
@@ -97,11 +98,24 @@
         <span><kbd>Клик</kbd> выбрать</span>
         <span><kbd>Esc</kbd> сброс выбора</span>
       </div>
+      <div id="ageBar" class="age-bar">
+        <div class="age-row">
+          <div class="age-now"><b id="ageNum">30</b> <span id="ageWord">лет</span><em id="ageStage"></em></div>
+          <button id="ageMinus" class="age-step" aria-label="На год младше">−</button>
+          <input id="ageRange" type="range" min="1" max="100" step="1" value="30" aria-label="Возраст человека">
+          <button id="agePlus" class="age-step" aria-label="На год старше">+</button>
+        </div>
+        <div id="ageChips" class="age-chips"></div>
+        <div id="ageStats" class="age-stats"></div>
+        <p id="ageFact" class="age-fact"></p>
+      </div>
       <div id="legend" class="legend" hidden>
         <span><i style="background:#d42a36"></i>богатая кислородом кровь</span>
         <span><i style="background:#2f56c9"></i>бедная кислородом кровь</span>
         <small>Цвет отражает насыщение крови кислородом, а не реальный цвет сосудов</small>
       </div>
+      <div id="sosBar" class="sos-bar" role="note" hidden><b>☎ Человеку плохо? Звоните 112</b><span>скорая — 103 · симулятор только учебный</span></div>
+      <div id="zoneTag" class="zone-tag" hidden></div>
       <div id="toast" class="toast"></div>
       <div id="loading" class="loading"><div class="spinner"></div><p>Сборка анатомической модели…</p></div>
     </div>
@@ -114,6 +128,7 @@
       </div>
       <div id="infoBody" hidden></div>
     </aside>
+    <aside id="labInfo" class="panel lab-panel" aria-live="polite"></aside>
   </main>
 
   <section id="quiz" class="view quiz-view"></section>

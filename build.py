@@ -27,7 +27,7 @@ imports = {
     'three/addons/environments/RoomEnvironment.js': data_url(read('vendor/three/RoomEnvironment.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'body.js', 'quiz.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'lab.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -40,7 +40,7 @@ page = re.sub(r'<script type="importmap">.*?</script>', lambda m: f'<script type
 page = page.replace('<script type="module" src="js/main.js"></script>', f'<script type="module">\n{main}\n</script>')
 assert 'src="js/main.js"' not in page and 'css/style.css' not in page, 'шаблон не распознан'
 
-(ROOT / 'index.html').write_text(page, encoding='utf-8')
+(ROOT / 'index.html').write_text(page, encoding='utf-8', newline='\n')
 print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024, 2), 'МБ')
 
 
@@ -50,7 +50,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'body', 'quiz', 'main']
+order = ['geometry', 'data', 'face', 'body', 'quiz', 'age', 'diseases', 'lab', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:
@@ -85,7 +85,7 @@ artifact = f'''<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Human Body 3D</title>
+<title>Human Body Lab</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Интерактивная 3D-энциклопедия анатомии человека">
 {fonts}
@@ -103,5 +103,5 @@ artifact = f'''<!DOCTYPE html>
 </html>
 '''
 (ROOT / 'dist').mkdir(exist_ok=True)
-(ROOT / 'dist' / 'artifact.html').write_text(artifact, encoding='utf-8')
+(ROOT / 'dist' / 'artifact.html').write_text(artifact, encoding='utf-8', newline='\n')
 print('dist/artifact.html собран:', round(len(artifact.encode('utf-8')) / 1024, 0), 'КБ')

@@ -1,0 +1,306 @@
+// =============================================================
+//  age.js — возраст модели от 1 до 100 лет.
+//  Тело строится один раз (взрослый), а возраст — это плавная
+//  деформация ВСЕХ точек модели сразу: кожи, костей, органов,
+//  сосудов, нервов и одежды. Голова, туловище и ноги растут с разной
+//  скоростью, поэтому ребёнок — не просто уменьшенный взрослый.
+//  Числа — округлённые средние значения, у людей они различаются.
+// =============================================================
+import * as THREE from 'three';
+import { interp, smoothstep } from './geometry.js';
+
+export const ADULT_AGE = 30;
+
+// ---------------- возрастные кривые ----------------
+const A = [1, 3, 6, 10, 14, 18, 30, 50, 70, 85, 100];
+const curve = (vals) => { const f = interp(A.map((a, i) => [a, vals[i]])); return (a) => Math.max(0, f(a)); };
+const C = {
+  height: curve([0.75, 0.95, 1.16, 1.39, 1.62, 1.75, 1.75, 1.745, 1.72, 1.69, 1.66]),
+  weight: curve([10, 14.5, 21, 32, 51, 66, 72, 77, 74, 67, 60]),
+  hr: curve([120, 105, 95, 85, 78, 73, 72, 72, 72, 73, 74]),
+  rr: curve([30, 25, 22, 19, 17, 14, 13, 14, 15, 16, 17]),
+  brain: curve([950, 1150, 1250, 1330, 1370, 1380, 1370, 1340, 1280, 1220, 1150]),
+  heart: curve([45, 70, 100, 145, 220, 280, 300, 315, 325, 325, 320]),
+  // пропорции
+  crotch: curve([0.345, 0.385, 0.42, 0.44, 0.453, 0.4571, 0.4571, 0.4585, 0.465, 0.473, 0.481]), // доля роста
+  head: curve([0.82, 0.88, 0.92, 0.95, 0.98, 1, 1, 1, 1, 1, 1]),
+  face: curve([0.74, 0.82, 0.88, 0.92, 0.97, 1, 1, 1, 1, 0.985, 0.97]), // высота нижней части лица
+  neck: curve([0.38, 0.52, 0.68, 0.82, 0.94, 1, 1, 1, 0.95, 0.88, 0.82]),
+  width: curve([0.5, 0.56, 0.64, 0.75, 0.88, 0.97, 1, 1.03, 1, 0.95, 0.91]),
+  belly: curve([0.2, 0.12, 0.04, 0, 0, 0, 0, 0.1, 0.1, 0.05, 0.02]),
+  stoop: curve([0, 0, 0, 0, 0, 0, 0, 0.004, 0.022, 0.045, 0.065]), // сутулость, м
+  baby: curve([1, 0.75, 0.45, 0.18, 0.05, 0, 0, 0, 0, 0, 0]),
+  old: curve([0, 0, 0, 0, 0, 0, 0.02, 0.3, 0.66, 0.86, 1]),
+};
+
+const STAGES = [
+  [2, 'Младенчество', 'Голова — почти четверть роста, а ноги короткие. Роднички черепа ещё закрываются, сердце бьётся почти вдвое чаще, чем у взрослого.'],
+  [6, 'Раннее детство', 'Мозг растёт быстрее всего тела: к 6 годам он достигает около 90% взрослой массы.'],
+  [11, 'Детство', 'Молочные зубы меняются на постоянные, ноги быстро вытягиваются, отдельные части костей постепенно срастаются.'],
+  [17, 'Подростковый возраст', 'Скачок роста: в длинных костях работают зоны роста. Сердце и лёгкие заметно увеличиваются.'],
+  [25, 'Молодость', 'Рост завершается, зоны роста костей закрываются. Дозревает лобная кора мозга.'],
+  [40, 'Взрослый возраст', 'Костная масса достигает максимума примерно к 30 годам. Органы работают на полной мощности.'],
+  [60, 'Зрелость', 'Мышц становится чуть меньше, кожа теряет упругость, хрусталик хуже меняет форму — вблизи видно хуже.'],
+  [76, 'Пожилой возраст', 'Межпозвоночные диски тоньше, рост немного уменьшается. Сосуды жёстче, кожа суше и тоньше.'],
+  [101, 'Старческий возраст', 'Кости более хрупкие, осанка сутулая, мозг чуть меньше по объёму. Движение и общение помогают дольше оставаться активным.'],
+];
+
+export function yearsWord(n) {
+  const d = n % 10, h = n % 100;
+  if (d === 1 && h !== 11) return 'год';
+  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return 'года';
+  return 'лет';
+}
+export function ageInfo(age) {
+  const st = STAGES.find((s) => age < s[0]);
+  return {
+    stage: st[1], fact: st[2],
+    height: Math.round(C.height(age) * 100), weight: Math.round(C.weight(age)),
+    hr: Math.round(C.hr(age)), rr: Math.round(C.rr(age)),
+    brain: Math.round(C.brain(age) / 10) * 10, heart: Math.round(C.heart(age) / 5) * 5,
+  };
+}
+
+// ---------------- деформация: таблицы по высоте y ----------------
+const N = 1800, STEP = 0.001; // 0…1,8 м
+function buildTables(age) {
+  const H = C.height(age), w = C.width(age), h = C.head(age), face = C.face(age), neck = C.neck(age);
+  const belly = C.belly(age), stoop = C.stoop(age), baby = C.baby(age);
+  // участки: стопа | нога | туловище | шея | нижняя часть лица | свод черепа
+  const edge = [0.09, 0.8, 1.45, 1.53, 1.64], soft = [0.02, 0.03, 0.02, 0.012, 0.015];
+  const part = (y, i) => {
+    const lo = i === 0 ? 1 : smoothstep(edge[i - 1] - soft[i - 1], edge[i - 1] + soft[i - 1], y);
+    const hi = i === 5 ? 0 : smoothstep(edge[i] - soft[i], edge[i] + soft[i], y);
+    return lo - hi;
+  };
+  const area = [0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < 1751; k++) for (let i = 0; i < 6; i++) area[i] += part(k * STEP, i) * STEP;
+  const kFoot = Math.min(1, w), kNeck = neck, kFace = h * face, kTop = h;
+  const kLeg = (H * C.crotch(age) - area[0] * kFoot) / area[1];
+  const kTorso = (H - area[0] * kFoot - area[1] * kLeg - area[3] * kNeck - area[4] * kFace - area[5] * kTop) / area[2];
+  const ks = [kFoot, kLeg, kTorso, kNeck, kFace, kTop];
+
+  const f = new Float32Array(N + 2), fy = new Float32Array(N + 2);
+  const gx = new Float32Array(N + 2), gz = new Float32Array(N + 2), cz = new Float32Array(N + 2);
+  let acc = 0;
+  for (let k = 0; k <= N + 1; k++) {
+    const y = k * STEP;
+    let d = 0;
+    for (let i = 0; i < 6; i++) d += part(y, i) * ks[i];
+    f[k] = acc; fy[k] = d; acc += d * STEP;
+    const up = smoothstep(1.445, 1.545, y);
+    const b = belly * Math.exp(-(((y - 1.03) / 0.1) ** 2));
+    gx[k] = (w * (1 + b * 0.35)) * (1 - up) + h * up;
+    gz[k] = (w * (1 + b + 0.12 * baby * smoothstep(0.75, 0.95, y))) * (1 - up) + h * up;
+    cz[k] = stoop * smoothstep(1.1, 1.5, y);
+  }
+  return { f, fy, gx, gz, cz, baby, old: C.old(age) };
+}
+
+// Точка p (массив xyz) и её нормаль n → деформированные, запись в out/outN
+const EYE = { x: 0.0315, y: 1.653, z: 0.07 };
+function warp(T, x, y, z, nx, ny, nz, o) {
+  const b = T.baby;
+  if (b > 0.01 && y > 1.53 && z > 0.02) { // детское лицо: большие глаза, маленький нос, щёчки
+    const s = x < 0 ? -1 : 1;
+    const nose = b * 0.5 * smoothstep(0.024, 0.012, Math.abs(x)) * smoothstep(1.596, 1.606, y) * smoothstep(1.655, 1.635, y);
+    if (z > 0.088) z = 0.088 + (z - 0.088) * (1 - nose);
+    const dx = x - s * EYE.x, dy = y - EYE.y, dz = z - EYE.z;
+    const k = 0.34 * b * smoothstep(0.034, 0.014, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    x += dx * k; y += dy * k; z += dz * k * 0.6;
+    x *= 1 - 0.2 * b * Math.exp(-(((y - 1.585) / 0.011) ** 2)) * smoothstep(0.045, 0.024, Math.abs(x)); // рот меньше
+    const ch = b * Math.exp(-(((x - s * 0.046) / 0.02) ** 2) - (((y - 1.602) / 0.02) ** 2)) * smoothstep(0.02, 0.05, z);
+    x += s * 0.006 * ch; z += 0.004 * ch;
+  }
+  const t = Math.max(0, Math.min(N, y / STEP)), i = Math.floor(t), r = t - i;
+  const L = (a) => a[i] + (a[i + 1] - a[i]) * r;
+  const gx = L(T.gx), gz = L(T.gz), fy = L(T.fy);
+  o[0] = x * gx;
+  o[1] = y < 0 ? y * T.fy[0] : L(T.f) + Math.max(0, y - N * STEP) * fy;
+  o[2] = z * gz + L(T.cz);
+  // нормаль: обратная транспонированная матрица деформации
+  const sx = (T.gx[i + 1] - T.gx[i]) / STEP, sz = (T.gz[i + 1] - T.gz[i]) / STEP, sc = (T.cz[i + 1] - T.cz[i]) / STEP;
+  const mx = nx / gx, mz = nz / gz, my = (ny - sx * x * mx - (sz * z + sc) * mz) / fy;
+  const l = Math.hypot(mx, my, mz) || 1;
+  o[3] = mx / l; o[4] = my / l; o[5] = mz / l;
+  return o;
+}
+
+// ---------------- кожа: детская гладкая / морщины и пигментные пятна ----------------
+function patchSkin(mat, uniforms) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vRest;
+uniform float uOld, uBaby;
+float ahash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float anoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(ahash(i), ahash(i + vec3(1,0,0)), f.x), mix(ahash(i + vec3(0,1,0)), ahash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(ahash(i + vec3(0,0,1)), ahash(i + vec3(1,0,1)), f.x), mix(ahash(i + vec3(0,1,1)), ahash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float aline(float d, float w) { return exp(-(d * d) / (w * w)); }
+float aseg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
+// глубина морщин 0…1 в точке кожи (координаты взрослой модели)
+float wrinkle(vec3 p) {
+  float ax = abs(p.x), w = 0.0;
+  float wob = (anoise(p * 55.0) - 0.5);
+  float front = smoothstep(0.02, 0.05, p.z) * step(1.53, p.y);
+  float fore = smoothstep(1.688, 1.696, p.y) * smoothstep(1.738, 1.724, p.y) * smoothstep(0.062, 0.035, ax);
+  w += front * fore * pow(0.5 + 0.5 * sin((p.y + wob * 0.004 + ax * ax * 1.2) * 680.0), 5.0);
+  w += front * aline(aseg(vec2(ax, p.y), vec2(0.0045, 1.668), vec2(0.0055, 1.682)), 0.0011) * 0.8;
+  vec2 c = vec2(ax - 0.044, p.y - 1.654);
+  float cr = length(c);
+  w += front * smoothstep(0.004, 0.009, cr) * smoothstep(0.026, 0.014, cr) * step(0.0, c.x) * pow(0.5 + 0.5 * sin(atan(c.y, c.x) * 11.0 + wob * 2.0), 5.0);
+  w += front * aline(aseg(vec2(ax + wob * 0.002, p.y), vec2(0.0165, 1.617), vec2(0.031, 1.580)), 0.0014) * 1.1;
+  w += front * aline(aseg(vec2(ax, p.y), vec2(0.0275, 1.580), vec2(0.030, 1.560)), 0.0013) * 0.7;
+  vec2 e = vec2(ax - 0.0315, p.y - 1.653);
+  w += front * aline(length(e * vec2(0.8, 1.0)) - 0.0175, 0.0011) * step(e.y, -0.004) * 0.8;
+  float neck = smoothstep(1.455, 1.475, p.y) * smoothstep(1.545, 1.525, p.y) * smoothstep(0.1, 0.075, ax);
+  w += neck * pow(0.5 + 0.5 * sin((p.y + wob * 0.006) * 420.0), 7.0) * 0.8;
+  // мелкая сетка складок на всём теле, сильнее на локтях, коленях и кистях
+  float n1 = 1.0 - abs(2.0 * anoise(p * vec3(120.0, 260.0, 120.0)) - 1.0);
+  float n2 = 1.0 - abs(2.0 * anoise(p * vec3(300.0, 420.0, 300.0) + 7.0) - 1.0);
+  float joint = aline(p.y - 1.10, 0.03) * step(0.19, ax) + aline(p.y - 0.49, 0.04) * step(p.y, 0.7) + smoothstep(0.87, 0.84, p.y) * step(0.24, ax);
+  w += (0.22 + 0.5 * clamp(joint, 0.0, 1.0)) * (pow(n1, 6.0) * 0.8 + pow(n2, 6.0) * 0.4);
+  return clamp(w, 0.0, 1.3);
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float wr = uOld > 0.01 ? wrinkle(vRest) * smoothstep(0.0, 0.9, uOld) : 0.0;
+{
+  // седые брови
+  float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  float brow = step(1.660, vRest.y) * step(vRest.y, 1.685) * step(0.04, vRest.z) * smoothstep(0.16, 0.07, lum);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.50, 0.47), brow * smoothstep(0.35, 0.9, uOld));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 1.14) + vec3(0.03, 0.012, 0.012), uBaby * (1.0 - brow));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.30, 0.20), brow * uBaby * 0.8); // светлые детские брови
+  float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g) * vec3(1.12, 1.0, 0.88), uOld * 0.28 * (1.0 - brow));
+  float spot = smoothstep(0.74, 0.82, anoise(vRest * 85.0)) * smoothstep(0.45, 0.65, anoise(vRest * 14.0 + 3.0));
+  diffuseColor.rgb *= 1.0 - 0.28 * spot * smoothstep(0.45, 1.0, uOld);
+  diffuseColor.rgb *= 1.0 - 0.34 * min(wr, 1.0);
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (uOld > 0.01) {
+  vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition);
+  vec3 r1 = cross(sY, normal), r2 = cross(normal, sX);
+  float det = dot(sX, r1) * faceDirection;
+  float hgt = -0.0011 * wr;
+  vec3 gr = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
+  normal = normalize(abs(det) * normal - gr);
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.14 * uOld - 0.06 * uBaby, 0.0, 1.0);');
+  };
+  mat.customProgramCacheKey = () => 'skin-age';
+  mat.needsUpdate = true;
+}
+
+// =============================================================
+//  initAge — подготовка модели; set(age) перестраивает тело
+// =============================================================
+export function initAge(body) {
+  const { root, structures, anim, clothes } = body;
+  root.updateMatrixWorld(true);
+  const skin = new Set(structures.get('skin').meshes);
+  const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 } };
+  const movers = [anim.heart, ...anim.lungs, anim.diaphragm].map((o) => ({ o, p: o.position.clone() }));
+
+  function capture(mesh) {
+    const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal;
+    const M = mesh.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M), v = new THREE.Vector3();
+    const P = new Float32Array(pos.count * 3), Q = nor ? new Float32Array(pos.count * 3) : null;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+      if (Q) { v.fromBufferAttribute(nor, i).applyMatrix3(NM).normalize(); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z; }
+    }
+    if (skin.has(mesh)) g.setAttribute('aRest', new THREE.BufferAttribute(P, 3));
+    return { mesh, P, Q, box: new THREE.Box3() };
+  }
+  const items = new Map(); // структура → меши
+  for (const s of structures.values()) items.set(s, s.meshes.map(capture));
+  const clothItems = [];
+  clothes.traverse((m) => { if (m.isMesh) clothItems.push(capture(m)); });
+  for (const m of structures.get('skin').materials) if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
+
+  const flows = [];
+  for (const s of structures.values()) for (const e of s.extras) for (const f of e.userData.flows) flows.push({ tab: f.table.pts, rest: Float32Array.from(f.table.pts) });
+
+  let T = buildTables(ADULT_AGE), age = ADULT_AGE, dirty = new Set(), timer = 0;
+  const o = new Float64Array(6), inv = new THREE.Matrix4();
+
+  function apply(it) {
+    const { mesh, P, Q, box } = it, g = mesh.geometry;
+    const pa = g.attributes.position, na = g.attributes.normal, p = pa.array, n = na ? na.array : null;
+    const e = inv.copy(mesh.matrixWorld).invert().elements, m = mesh.matrixWorld.elements;
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < P.length; i += 3) {
+      warp(T, P[i], P[i + 1], P[i + 2], Q ? Q[i] : 0, Q ? Q[i + 1] : 1, Q ? Q[i + 2] : 0, o);
+      const x = o[0], y = o[1], z = o[2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      p[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      p[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      p[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (n) { // n_local = Mᵀ · n_world
+        const a = m[0] * o[3] + m[1] * o[4] + m[2] * o[5], b = m[4] * o[3] + m[5] * o[4] + m[6] * o[5], c = m[8] * o[3] + m[9] * o[4] + m[10] * o[5];
+        const l = Math.hypot(a, b, c) || 1;
+        n[i] = a / l; n[i + 1] = b / l; n[i + 2] = c / l;
+      }
+    }
+    box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
+    pa.needsUpdate = true; if (na) na.needsUpdate = true;
+    g.boundingBox = null; g.boundingSphere = null;
+  }
+  // матрицы должны соответствовать «покою» (без сердцебиения и вдоха)
+  function atRest(fn) {
+    const sc = movers.map(({ o: q }) => q.scale.clone());
+    const dy = anim.diaphragm.position.y;
+    movers.forEach(({ o: q }) => q.scale.set(1, 1, 1));
+    anim.diaphragm.position.y = anim.diaphragmY;
+    root.updateMatrixWorld(true);
+    fn();
+    movers.forEach(({ o: q }, i) => q.scale.copy(sc[i]));
+    anim.diaphragm.position.y = dy;
+    root.updateMatrixWorld(true);
+  }
+  function applyStruct(s) {
+    const list = items.get(s);
+    list.forEach(apply);
+    s.box.makeEmpty();
+    const anchor = new THREE.Box3();
+    for (const it of list) { s.box.union(it.box); if (!s.anchors.length || s.anchors.includes(it.mesh)) anchor.union(it.box); }
+    anchor.getCenter(s.anchorPoint);
+    dirty.delete(s);
+  }
+  const flush = () => { clearTimeout(timer); if (dirty.size) atRest(() => [...dirty].forEach(applyStruct)); };
+
+  return {
+    get age() { return age; },
+    flush,
+    // видимое перестраивается сразу, скрытые слои — через мгновение
+    set(a, { now = false } = {}) {
+      a = Math.max(1, Math.min(100, Math.round(a)));
+      if (a !== age) {
+        age = a;
+        T = buildTables(a);
+        uniforms.uOld.value = T.old; uniforms.uBaby.value = T.baby;
+        for (const { o: q, p } of movers) { warp(T, p.x, p.y, p.z, 0, 1, 0, o); q.position.set(o[0], o[1], o[2]); }
+        anim.diaphragmY = anim.diaphragm.position.y;
+        for (const f of flows) for (let i = 0; i < f.rest.length; i += 3) {
+          warp(T, f.rest[i], f.rest[i + 1], f.rest[i + 2], 0, 1, 0, o);
+          f.tab[i] = o[0]; f.tab[i + 1] = o[1]; f.tab[i + 2] = o[2];
+        }
+        for (const s of structures.values()) dirty.add(s);
+        atRest(() => {
+          for (const s of [...dirty]) if (s.target > 0 || s.fade > 0) applyStruct(s);
+          clothItems.forEach(apply);
+        });
+      }
+      clearTimeout(timer);
+      if (now) flush(); else timer = setTimeout(flush, 180);
+    },
+  };
+}

@@ -7,6 +7,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildBody } from './body.js';
 import { DATA, SYSTEMS, FIELD_LABELS } from './data.js';
 import { initQuiz } from './quiz.js';
+import { initLab } from './lab.js';
+import { initAge, ageInfo, yearsWord, ADULT_AGE } from './age.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,6 +30,8 @@ const state = {
   hidden: new Set(),
   clothes: true,     // переключатель «Одежда»
   clothFade: 1,      // текущая непрозрачность одежды (плавно)
+  hr: 72, rr: 13,    // частота сердцебиения и дыхания модели (меняет «Лаборатория»)
+  labelFilter: null, // если задано — подписи только для этих структур
 };
 
 // Одежда полностью видна только в режиме «человек снаружи» (одна кожа, без
@@ -35,6 +39,8 @@ const state = {
 // заметной, чтобы не закрывать анатомию.
 const CLOTH_GHOST = 0.06;
 function clothTarget() {
+  // у детской модели непрозрачная кожа всегда показывается в одежде
+  if (ager && ager.age < 18 && state.layers.skin && state.skinOpacity > 0.3 && (!state.isolate || state.isolate === 'skin')) return 1;
   if (!state.clothes) return 0;
   if (!state.isolate && !SYSTEMS.some((s) => state.layers[s.id])) return 0; // «Скрыть всё»
   const onlySkin = SYSTEMS.every((s) => (s.id === 'skin') === !!state.layers[s.id]);
@@ -104,7 +110,7 @@ const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2, 0
   }
 }
 
-let body, structures;
+let body, structures, lab = null, ager = null;
 const meshList = [];
 
 // ---------------- построение ----------------
@@ -114,7 +120,10 @@ setTimeout(() => {
     structures = body.structures;
     scene.add(body.root);
     for (const s of structures.values()) for (const m of s.meshes) meshList.push(m);
+    ager = initAge(body);
     buildUI();
+    setupAge();
+    lab = initLab({ setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
     applyVisibilityImmediate();
     $('#loading').classList.add('done');
     onResize();
@@ -227,6 +236,7 @@ function flyTo(pos, target, dur = 900) {
   tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone(), start: performance.now(), dur };
 }
 function focusOn(s) {
+  ager.flush();
   const center = s.box.getCenter(new THREE.Vector3());
   const size = s.box.getSize(new THREE.Vector3());
   const dist = THREE.MathUtils.clamp(Math.max(size.x, size.y * 0.9, size.z) * 2.8 + 0.15, 0.3, 3.4);
@@ -242,6 +252,50 @@ function camView(name) {
   flyTo(t.clone().addScaledVector(new THREE.Vector3(...dirs[name]).normalize(), d), t, 700);
 }
 function resetView() { flyTo(HOME.pos, HOME.target); }
+
+// ---------------- возраст ----------------
+const ageCam = (H) => ({ y: 0.9 * H / 1.75, k: 0.42 + 0.58 * H / 1.75 }); // ребёнка показываем чуть ближе
+function setAge(a, { now = false } = {}) {
+  const old = HOME.target.clone(), oldD = HOME.pos.distanceTo(HOME.target);
+  ager.set(a, { now });
+  const info = ageInfo(ager.age), cam = ageCam(info.height / 100);
+  HOME.target.y = cam.y - 0.05 * cam.k;
+  HOME.pos.set(0, HOME.target.y + 0.1 * cam.k, 3.6 * cam.k);
+  // если пользователь смотрит на всё тело — камера следует за ростом
+  const d = camera.position.distanceTo(controls.target);
+  if (tween && tween.t1.distanceTo(old) < 0.01) flyTo(HOME.pos, HOME.target, 500);
+  else if (!tween && controls.target.distanceTo(old) < 0.15 && d > oldD * 0.6) {
+    const ratio = HOME.pos.distanceTo(HOME.target) / oldD;
+    const off = camera.position.clone().sub(controls.target).multiplyScalar(ratio);
+    controls.target.y += HOME.target.y - old.y;
+    camera.position.copy(controls.target).add(off);
+  }
+  if (!(lab && lab.active)) { state.hr = info.hr; state.rr = info.rr; }
+  $('#ageRange').value = ager.age;
+  $('#ageRange').setAttribute('aria-valuetext', `${ager.age} ${yearsWord(ager.age)}`);
+  $('#ageNum').textContent = ager.age;
+  $('#ageWord').textContent = yearsWord(ager.age);
+  $('#ageStage').textContent = info.stage;
+  $('#ageFact').textContent = info.fact;
+  $('#ageStats').innerHTML = [['Рост', info.height + ' см'], ['Вес', info.weight + ' кг'], ['Пульс', info.hr + '/мин'], ['Дыхание', info.rr + '/мин'], ['Мозг', info.brain + ' г'], ['Сердце', info.heart + ' г']]
+    .map(([k, v]) => `<span>${k} <b>≈ ${v}</b></span>`).join('');
+  document.querySelectorAll('#ageChips button').forEach((b) => b.classList.toggle('on', +b.dataset.age === ager.age));
+}
+function setupAge() {
+  const chips = $('#ageChips');
+  for (const a of [1, 5, 10, 15, 30, 50, 70, 100]) {
+    const b = document.createElement('button');
+    b.dataset.age = a; b.textContent = a;
+    b.setAttribute('aria-label', `${a} ${yearsWord(a)}`);
+    b.onclick = () => setAge(a);
+    chips.appendChild(b);
+  }
+  let want = 0; // не чаще одной перестройки за кадр
+  $('#ageRange').oninput = (e) => { if (!want) requestAnimationFrame(() => { const v = want; want = 0; setAge(v); }); want = +e.target.value; };
+  $('#ageMinus').onclick = () => setAge(ager.age - 1);
+  $('#agePlus').onclick = () => setAge(ager.age + 1);
+  setAge(ADULT_AGE);
+}
 
 // ---------------- указатель ----------------
 const raycaster = new THREE.Raycaster();
@@ -269,7 +323,7 @@ canvas.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   if (moved < 6 && performance.now() - downAt.t < 600) {
     const h = pick(e.clientX, e.clientY);
-    if (h) select(h.id, h.part);
+    if (h && !(lab && lab.active)) select(h.id, h.part);
   }
   downAt = null;
   if (e.pointerType === 'touch') { pointer = null; setHover(null); } // на телефоне нет «наведения»
@@ -307,12 +361,12 @@ function buildLabels() {
 }
 const proj = new THREE.Vector3();
 function updateLabels() {
-  const W = stage.clientWidth, H = stage.clientHeight;
+  const W = stage.clientWidth, H = viewH();
   const items = [];
   for (const s of structures.values()) {
     const L = labelEls.get(s.id);
     if (!L) continue;
-    const show = (state.labels || s.id === state.selected) && s.fade > 0.6 && layerFactor(s) > 0.2;
+    const show = (state.labelFilter ? state.labelFilter.has(s.id) : (state.labels || s.id === state.selected)) && s.fade > 0.6 && layerFactor(s) > 0.2;
     if (!show) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
     proj.copy(s.anchorPoint).project(camera);
     if (proj.z > 1) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
@@ -339,6 +393,7 @@ function updateLabels() {
 
 // ---------------- главный цикл ----------------
 const clock = new THREE.Clock();
+let heartPh = 0, breathPh = 0;
 let lastPick = 0;
 function loop() {
   requestAnimationFrame(loop);
@@ -363,11 +418,12 @@ function loop() {
   }
   if (body && body.clothes) updateClothes(dt);
 
+  heartPh = (heartPh + dt * state.hr / 60) % 1;
+  breathPh = (breathPh + dt * state.rr / 60) % 1;
+  const beat = Math.exp(-(((heartPh - 0.08) / 0.05) ** 2)) + 0.55 * Math.exp(-(((heartPh - 0.3) / 0.07) ** 2));
   if (state.life) {
-    const ph = (t * 1.2) % 1; // ~72 удара в минуту
-    const beat = Math.exp(-(((ph - 0.08) / 0.05) ** 2)) + 0.55 * Math.exp(-(((ph - 0.3) / 0.07) ** 2));
     body.anim.heart.scale.setScalar(1 + 0.05 * beat);
-    const br = 0.5 - 0.5 * Math.cos((t / 4.6) * Math.PI * 2); // ~13 вдохов в минуту
+    const br = 0.5 - 0.5 * Math.cos(breathPh * Math.PI * 2);
     for (const g of body.anim.lungs) g.scale.set(1 + 0.03 * br, 1 + 0.045 * br, 1 + 0.035 * br);
     body.anim.diaphragm.position.y = body.anim.diaphragmY - 0.008 * br;
   }
@@ -381,19 +437,26 @@ function loop() {
     if (h && h.id !== state.selected) setHighlight(structures.get(h.id), 0.18);
   }
 
+  if (lab) lab.update(dt, t, Math.min(1, beat));
   renderer.render(scene, camera);
   updateLabels();
 }
 
+// панель возраста занимает низ сцены: модель рисуется над ней
+function viewH() {
+  const bar = $('#ageBar').offsetHeight; // 0, когда панель скрыта («Лаборатория»)
+  return stage.clientHeight - (bar ? bar + 14 : 0);
+}
 function onResize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
+  const w = stage.clientWidth, h = viewH();
   if (!w || !h) return;
+  canvas.style.height = h + 'px';
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
-new ResizeObserver(onResize).observe(stage);
+{ const ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe($('#ageBar')); }
 
 // ---------------- интерфейс ----------------
 function countBySystem(id) { return [...structures.values()].filter((s) => s.systems.includes(id)).length; }
@@ -594,9 +657,22 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
 }
 function switchView(name) {
+  if (name === 'lab' && !lab) return; // модель ещё строится
+  const viewId = name === 'lab' ? 'atlas' : name;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
-  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === name));
-  if (name === 'atlas') requestAnimationFrame(onResize);
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === viewId));
+  if (lab) {
+    if (name === 'lab') { select(null); state.isolate = null; closeLeftOnMobile(); lab.enter(); }
+    else if (lab.active) lab.exit();
+  }
+  if (viewId === 'atlas') requestAnimationFrame(onResize);
+}
+// включить набор слоёв (как «быстрые режимы»)
+function applyLayers(on, skin = 1, muscle = 1) {
+  state.isolate = null;
+  SYSTEMS.forEach((s) => (state.layers[s.id] = on.includes(s.id)));
+  setSkinOpacity(skin); setMuscleOpacity(muscle);
+  refresh();
 }
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
 $('#toggleLeft').onclick = () => $('#left').classList.toggle('open');
@@ -604,7 +680,7 @@ function closeLeftOnMobile() { $('#left').classList.remove('open'); }
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
-  if (!$('#atlas').classList.contains('active')) return;
+  if (!$('#atlas').classList.contains('active') || (lab && lab.active)) return;
   if (e.key === 'Escape') { if (state.isolate) setIsolate(null); else select(null); }
   else if (e.key === 'r' || e.key === 'к') resetView();
   else if ((e.key === 'f' || e.key === 'а') && state.selected) focusOn(structures.get(state.selected));
@@ -615,4 +691,4 @@ initQuiz($('#quiz'), {
 });
 
 // для отладки и автоматической проверки
-window.HB = { state, select, setLayer, get structures() { return structures; }, camera, controls, pick };
+window.HB = { state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
