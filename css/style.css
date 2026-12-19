@@ -425,7 +425,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radi
 }
 
 /* ---------------- разделы «Травмы / Болезни» ---------------- */
-.kind { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 10px; background: #101216; border: 1px solid var(--line-2); border-radius: 10px; }
+.kind { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; padding: 4px; margin-bottom: 10px; background: #101216; border: 1px solid var(--line-2); border-radius: 10px; }
 .kind button { background: none; border: 0; border-radius: 7px; padding: 7px 6px; font-weight: 600; color: var(--muted); }
 .kind button small { font-weight: 400; opacity: .7; margin-left: 3px; }
 .kind button.on { background: #252a33; color: #fff; box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -436,3 +436,27 @@ kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radi
 .course dt { font-weight: 600; font-size: 13px; }
 .course dd { margin: 1px 0 0; font-size: 13px; color: #d4d8de; }
 @media (max-width: 900px) { .kind { margin-bottom: 8px; } .kind button { padding: 5px; font-size: 13px; } }
+
+/* ---------- лаборатория: тренировки ---------- */
+.kind button { white-space: nowrap; font-size: 13px; }
+.seg button.on.work { background: rgba(251, 146, 60, .15); color: #ffe6cf; box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .6); }
+.seg button.on.work i { background: #fb923c; box-shadow: 0 0 8px #fb923c; }
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0 10px; position: relative; }
+.stages::before { content: ''; position: absolute; top: 12px; left: 12.5%; right: 12.5%; height: 2px; background: var(--line-2); }
+.stages button { position: relative; background: none; border: 0; padding: 4px 2px 6px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.25; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stages i { width: 18px; height: 18px; border-radius: 50%; background: #1f232a; border: 2px solid #4b525e; }
+.stages .past i { background: #2f6f4a; border-color: var(--good); }
+.stages .on { color: #fff; }
+.stages .on i { background: var(--good); border-color: #d6fbe3; box-shadow: 0 0 12px rgba(74, 222, 128, .6); }
+.stage-note { padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--c) 10%, #1d2128); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); font-size: 13px; }
+.skill { margin-bottom: 9px; font-size: 13px; }
+.sbar { position: relative; height: 10px; margin-top: 4px; border-radius: 6px; background: #2a2f38; }
+.sbar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+.sbar em { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; }
+.skill-key { margin: 0; font-size: 11.5px; color: var(--muted); }
+.parts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.parts button { padding: 6px 11px; border-radius: 999px; background: #1f232a; border: 1px solid var(--line-2); font-size: 12.5px; }
+.parts button:hover { border-color: #e9dfc7; }
+.parts button.on { background: #e9dfc7; border-color: #e9dfc7; color: #1a1a1a; font-weight: 600; }
+@media (min-width: 901px) { .lab-top { position: static; } } /* список болезней длинный: пусть прокручивается вместе с текстом */
+#labInfo { overflow-x: hidden; }

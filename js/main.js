@@ -31,6 +31,7 @@ const state = {
   clothes: true,     // переключатель «Одежда»
   clothFade: 1,      // текущая непрозрачность одежды (плавно)
   hr: 72, rr: 13,    // частота сердцебиения и дыхания модели (меняет «Лаборатория»)
+  heartK: 1, breathK: 1, // размер сердца и глубина вдоха («Тренировки»)
   labelFilter: null, // если задано — подписи только для этих структур
 };
 
@@ -422,8 +423,8 @@ function loop() {
   breathPh = (breathPh + dt * state.rr / 60) % 1;
   const beat = Math.exp(-(((heartPh - 0.08) / 0.05) ** 2)) + 0.55 * Math.exp(-(((heartPh - 0.3) / 0.07) ** 2));
   if (state.life) {
-    body.anim.heart.scale.setScalar(1 + 0.05 * beat);
-    const br = 0.5 - 0.5 * Math.cos(breathPh * Math.PI * 2);
+    body.anim.heart.scale.setScalar(state.heartK * (1 + 0.05 * beat));
+    const br = (0.5 - 0.5 * Math.cos(breathPh * Math.PI * 2)) * state.breathK;
     for (const g of body.anim.lungs) g.scale.set(1 + 0.03 * br, 1 + 0.045 * br, 1 + 0.035 * br);
     body.anim.diaphragm.position.y = body.anim.diaphragmY - 0.008 * br;
   }

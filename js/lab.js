@@ -1,5 +1,5 @@
 // =============================================================
-//  lab.js — «Лаборатория»: учебные сценарии травм и состояний.
+//  lab.js — «Лаборатория»: учебные сценарии травм, болезней и тренировок.
 //  Показывает схематичную зону воздействия на модели и общие
 //  реакции организма (пульс, дыхание, работа систем).
 //  Только учебная схема: без натуралистичных изображений,
@@ -7,6 +7,7 @@
 // =============================================================
 import * as THREE from 'three';
 import { DISEASES } from './diseases.js';
+import { TRAININGS, STAGES, STAGE_K, STOP_SIGNS } from './training.js';
 
 export const LAB_NORM = { hr: [60, 90], rr: [12, 20] }; // взрослый в покое
 
@@ -238,14 +239,16 @@ export function initLab(ctx) {
   const { scene, camera, structures, state, panel, stage, esc } = ctx;
   const $ = (s) => document.querySelector(s);
   const atlas = $('#atlas');
-  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES].map((s) => [s.id, s]));
+  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS].map((s) => [s.id, s]));
+  const LISTS = { injury: SCENARIOS, disease: DISEASES, training: TRAININGS };
+  const kindOf = (sc) => sc.kind || 'injury';
   const texZone = zoneTexture(), texWave = waveTexture();
   const group = new THREE.Group(); group.name = 'labZones';
   scene.add(group);
   const zoneTag = $('#zoneTag');
   const sos = $('#sosBar');
 
-  const lab = { active: false, scenario: null, mode: 'stable', spots: [], tinted: new Set(), focused: new Set(), snap: null, collapsed: false };
+  const lab = { active: false, scenario: null, mode: 'stable', spots: [], tinted: new Set(), focused: new Set(), snap: null, collapsed: false, stage: 0, effort: false, part: null };
 
   // поверхность кожи: луч снаружи к точке внутри тела
   const ray = new THREE.Raycaster();
@@ -268,7 +271,7 @@ export function initLab(ctx) {
   }
   function buildSpots(sc) {
     clearSpots();
-    for (const sp of sc.spots) {
+    for (const sp of sc.spots || []) {
       const { p, n } = surfacePoint(sp);
       const mk = (tex) => new THREE.MeshBasicMaterial({ map: tex, color: sc.color, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
       const disc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mk(texZone));
@@ -304,24 +307,91 @@ export function initLab(ctx) {
     }
   }
 
-  function vitals() { return lab.scenario.modes[lab.mode]; }
   const mid = (r) => (r[0] + r[1]) / 2;
+  const isTraining = () => lab.scenario.kind === 'training';
+  // доля годового результата на выбранном этапе тренировок
+  const gain = () => (isTraining() ? STAGE_K[lab.stage] : 0);
+  function vitals() {
+    const sc = lab.scenario;
+    if (!isTraining()) return sc.modes[lab.mode];
+    const src = lab.effort ? sc.work : sc.rest, k = gain();
+    const mix = ([a, b]) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
+    return { hr: mix(src.hr), rr: mix(src.rr) };
+  }
+  function applyVitals() {
+    const v = vitals();
+    state.hr = mid(v.hr); state.rr = mid(v.rr);
+    state.heartK = 1 + (lab.scenario.heart || 0) * gain();
+    // вдох глубже от тренированности и во время занятия
+    state.breathK = isTraining() ? 1 + lab.scenario.breath * gain() + (lab.effort ? 0.8 : 0) : 1;
+  }
+
+  // рост мышц: точки сдвигаются вдоль нормали, исходная форма хранится рядом
+  const rest = new Map(); // меш → исходные координаты
+  const grown = new Map(); // структура → текущее утолщение, м
+  function setGrowth(id, amt) {
+    for (const mesh of structures.get(id).meshes) {
+      const g = mesh.geometry, pa = g.attributes.position, n = g.attributes.normal.array;
+      if (!rest.has(mesh)) rest.set(mesh, Float32Array.from(pa.array));
+      const b = rest.get(mesh);
+      for (let i = 0; i < b.length; i++) pa.array[i] = b[i] + n[i] * amt;
+      pa.needsUpdate = true;
+    }
+    if (amt) grown.set(id, amt); else grown.delete(id);
+  }
+  const isMuscle = (id) => structures.get(id).systems[0] === 'muscles';
+  function updateGrowth(dt) {
+    const sc = lab.scenario, goal = (sc.grow || 0) * gain();
+    const ids = new Set(grown.keys());
+    if (goal) for (const id of lab.focused) if (isMuscle(id)) ids.add(id);
+    for (const id of ids) {
+      const to = goal && lab.focused.has(id) ? goal : 0, cur = grown.get(id) || 0;
+      if (cur === to) continue;
+      const next = cur + (to - cur) * Math.min(1, dt * 5);
+      setGrowth(id, Math.abs(next - to) < 5e-5 ? to : next);
+    }
+  }
 
   function applyScenario(sc, { fly = true } = {}) {
     restoreEmissive(lab.focused); restoreEmissive(lab.tinted);
     lab.scenario = sc;
+    lab.part = null;
     lab.focused = new Set(sc.focus.filter((id) => structures.has(id)));
     lab.tinted = new Set(sc.tint ? ['skin'] : []);
     ctx.applyLayers(sc.layers, sc.skin ?? 1, sc.muscle ?? 1);
     state.labelFilter = lab.focused;
     buildSpots(sc);
-    const v = vitals();
-    state.hr = mid(v.hr); state.rr = mid(v.rr);
+    applyVitals();
     if (fly) flyToScenario(sc);
     render();
     panel.scrollTop = 0;
   }
+  // кость из списка: подсветить только её и подлететь
+  function pickPart(p) {
+    const sc = lab.scenario;
+    restoreEmissive(lab.focused);
+    lab.part = lab.part === p ? null : p;
+    lab.focused = new Set(lab.part ? p.focus || [p.id] : sc.focus);
+    state.labelFilter = lab.focused;
+    if (lab.part) {
+      const box = new THREE.Box3();
+      for (const id of lab.focused) box.union(structures.get(id).box);
+      const c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3());
+      // парные кости — обе сразу
+      const dist = Math.max(0.75, Math.max(z.x * 1.3, z.y) * 2.1);
+      flyToView({ target: c.toArray(), dir: p.id === 'spine' ? [0.5, 0.08, -1] : [0.35, 0.08, 1], dist });
+    } else flyToScenario(sc);
+    render();
+  }
+  const sheet = () => matchMedia('(max-width: 900px)').matches; // панель лежит снизу, как на телефоне
+  function flyToView({ target, dir, dist }) {
+    const t = new THREE.Vector3(...target), narrow = stage.clientWidth < 700;
+    const d = dist * (narrow ? 1.5 : 1);
+    if (sheet()) t.y -= d * 0.17;
+    ctx.flyTo(t.clone().addScaledVector(new THREE.Vector3(...dir).normalize(), d), t);
+  }
   function flyToScenario(sc) {
+    if (sc.view) { flyToView(sc.view); return; }
     if (!sc.cam || !lab.spots.length) { ctx.resetView(); return; }
     const p = lab.spots[0].p.clone();
     const dir = new THREE.Vector3(...sc.cam.dir).normalize();
@@ -330,13 +400,17 @@ export function initLab(ctx) {
     const narrow = stage.clientWidth < 700;
     const dist = sc.cam.dist * (narrow ? 1.7 : 1);
     const target = p.clone();
-    if (narrow) target.y -= dist * 0.2;
+    if (sheet()) target.y -= dist * 0.2;
     ctx.flyTo(p.clone().addScaledVector(dir, dist).setY(p.y + dir.y * dist), target);
   }
   function setMode(mode) {
     lab.mode = mode;
-    const v = vitals();
-    state.hr = mid(v.hr); state.rr = mid(v.rr);
+    applyVitals();
+    render();
+  }
+  function setTraining(o) {
+    Object.assign(lab, o);
+    applyVitals();
     render();
   }
 
@@ -348,19 +422,56 @@ export function initLab(ctx) {
       <span class="vcur" style="left:${pct(range[0])}%;width:${Math.max(2, pct(range[1]) - pct(range[0]))}%;background:${color}"></span>
     </div>`;
   }
+  function vitalsHtml(v, accent) {
+    const card = (head, r, unit, norm, max, note) => `<div class="vital">
+        <div class="v-head">${head}</div>
+        <div class="v-val">${r[0]}–${r[1]} <small>${unit}</small></div>
+        ${bar(r, norm, max, accent)}
+        <div class="v-note">${note ? esc(note) + ' · ' : ''}норма${note ? '' : ' в покое'} ${norm[0]}–${norm[1]}</div>
+      </div>`;
+    return `<div class="vitals">
+      ${card(`<span class="beat" style="animation-duration:${(60 / state.hr).toFixed(2)}s;color:${accent}">♥</span>Пульс`, v.hr, 'уд/мин', LAB_NORM.hr, isTraining() ? 190 : 160, v.hrNote)}
+      ${card(`<span class="breath" style="animation-duration:${(60 / state.rr).toFixed(2)}s;background:${accent}"></span>Дыхание`, v.rr, 'вд/мин', LAB_NORM.rr, isTraining() ? 50 : 40, v.rrNote)}
+    </div>`;
+  }
+  // панель раздела «Тренировки»: этап времени, отдых/занятие, шкалы
+  function trainingBody(sc, v) {
+    const st = lab.stage, p = lab.part;
+    return `
+        <div class="stages" role="radiogroup" aria-label="Сколько времени заниматься">
+          ${STAGES.map((t, i) => `<button role="radio" aria-checked="${i === st}" class="${i === st ? 'on' : i < st ? 'past' : ''}" data-stage="${i}"><i></i>${t}</button>`).join('')}
+        </div>
+        <div class="stage-note" style="--c:${sc.color}"><b>${STAGES[st]}.</b> ${esc(sc.stages[st])}</div>
+        <div class="seg" role="radiogroup" aria-label="Отдых или занятие">
+          <button role="radio" aria-checked="${!lab.effort}" class="${lab.effort ? '' : 'on ok'}" data-effort="0"><i></i>В покое</button>
+          <button role="radio" aria-checked="${lab.effort}" class="${lab.effort ? 'on work' : ''}" data-effort="1"><i></i>Во время занятия</button>
+        </div>
+        ${vitalsHtml(v, lab.effort ? '#fb923c' : '#4ade80')}
+        <div class="info-sec"><h5>Что меняется</h5>
+          ${sc.skills.map(([n, a]) => `<div class="skill"><span>${esc(n)}</span><div class="sbar" role="img" aria-label="${esc(n)}: было ${a[0]}, стало ${a[st]} из 100, условная шкала"><i style="width:${a[st]}%;background:${sc.color}"></i><em style="left:${a[0]}%"></em></div></div>`).join('')}
+          <p class="skill-key">Чёрточка — уровень в первый день. Шкала условная.</p>
+        </div>
+        ${sc.parts ? `<div class="info-sec"><h5>${esc(sc.partsTitle)}</h5><div class="parts">${sc.parts.map((q) => `<button class="${q === p ? 'on' : ''}" aria-pressed="${q === p}" data-part="${q.id}">${esc(q.name)}</button>`).join('')}</div>${p ? `<div class="stage-note" style="--c:${sc.color}"><b>${esc(p.name)}.</b> ${esc(p.t)}</div>` : ''}</div>` : ''}
+        <p class="lab-lead">${esc(sc.lead)}</p>
+        <div class="info-sec"><h5>Что происходит в организме</h5>
+          <ol class="chain">${sc.chain.map((c) => `<li><span class="sys" style="--c:${c.c}">${esc(c.sys)}</span>${esc(c.t)}</li>`).join('')}</ol>
+        </div>
+        <div class="info-sec"><h5>Если бросить</h5><p class="lab-lead">${esc(sc.stop)}</p></div>
+        <div class="info-sec signs-ok"><h5>Как заниматься безопасно</h5><ul>${sc.help.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>
+        <div class="info-sec signs-bad"><h5>Остановитесь и звоните 112</h5><ul>${STOP_SIGNS.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`;
+  }
   function render() {
     const sc = lab.scenario, v = vitals(), urgent = lab.mode === 'urgent';
     atlas.classList.toggle('lab-urgent', urgent);
     sos.classList.toggle('urgent', urgent);
     const accent = urgent ? '#f87171' : '#4ade80';
-    const ill = sc.kind === 'disease', list = ill ? DISEASES : SCENARIOS;
+    const kind = kindOf(sc), ill = kind === 'disease', train = kind === 'training', list = LISTS[kind];
     const scroll = panel.querySelector('.scen-list')?.scrollLeft || 0;
     panel.innerHTML = `
       <div class="lab-top">
         <div class="lab-grab"><button id="labCollapse" class="lab-collapse" aria-label="${lab.collapsed ? 'Развернуть панель' : 'Свернуть панель'}">${lab.collapsed ? '▲' : '▼'}</button></div>
         <div class="kind" role="tablist" aria-label="Раздел">
-          <button role="tab" aria-selected="${!ill}" class="${ill ? '' : 'on'}" data-kind="injury">Травмы <small>${SCENARIOS.length}</small></button>
-          <button role="tab" aria-selected="${ill}" class="${ill ? 'on' : ''}" data-kind="disease">Болезни <small>${DISEASES.length}</small></button>
+          ${[['injury', 'Травмы'], ['disease', 'Болезни'], ['training', 'Тренировки']].map(([k, t]) => `<button role="tab" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}" data-kind="${k}">${t} <small>${LISTS[k].length}</small></button>`).join('')}
         </div>
         <div class="scen-list" role="tablist">
           ${list.map((s) => `<button class="scen ${s === sc ? 'on' : ''}" data-sc="${s.id}" role="tab" aria-selected="${s === sc}" style="--c:${s.color}"><i>${s.icon}</i>${esc(s.name)}</button>`).join('')}
@@ -369,28 +480,15 @@ export function initLab(ctx) {
       <div class="lab-body">
         <div class="lab-title" style="--c:${sc.color}">
           <span class="lab-ico">${sc.icon}</span>
-          <div><h2>${esc(sc.name)}</h2><div class="zone-name">${ill ? 'Где болезнь' : 'Зона воздействия'}: <b>${esc(sc.zoneName)}</b></div></div>
+          <div><h2>${esc(sc.name)}</h2><div class="zone-name">${train ? 'Что тренируется' : ill ? 'Где болезнь' : 'Зона воздействия'}: <b>${esc(sc.zoneName)}</b></div></div>
         </div>
-        <div class="seg" role="radiogroup" aria-label="Состояние">
+        ${train ? trainingBody(sc, v) : `<div class="seg" role="radiogroup" aria-label="Состояние">
           <button role="radio" aria-checked="${!urgent}" class="${!urgent ? 'on ok' : ''}" data-mode="stable"><i></i>Стабильное состояние</button>
           <button role="radio" aria-checked="${urgent}" class="${urgent ? 'on bad' : ''}" data-mode="urgent"><i></i>Требуется срочная помощь</button>
         </div>
         ${urgent ? `<div class="call-box"><b>☎ Звоните 112 (скорая — 103)</b><span>Если вы видите такие признаки у настоящего человека — не ждите и не лечите сами: вызовите помощь и следуйте указаниям диспетчера.</span></div>` : ''}
         <p class="lab-lead">${esc(sc.lead)}</p>
-        <div class="vitals">
-          <div class="vital">
-            <div class="v-head"><span class="beat" style="animation-duration:${(60 / state.hr).toFixed(2)}s;color:${accent}">♥</span>Пульс</div>
-            <div class="v-val">${v.hr[0]}–${v.hr[1]} <small>уд/мин</small></div>
-            ${bar(v.hr, LAB_NORM.hr, 160, accent)}
-            <div class="v-note">${esc(v.hrNote)} · норма ${LAB_NORM.hr[0]}–${LAB_NORM.hr[1]}</div>
-          </div>
-          <div class="vital">
-            <div class="v-head"><span class="breath" style="animation-duration:${(60 / state.rr).toFixed(2)}s;background:${accent}"></span>Дыхание</div>
-            <div class="v-val">${v.rr[0]}–${v.rr[1]} <small>вд/мин</small></div>
-            ${bar(v.rr, LAB_NORM.rr, 40, accent)}
-            <div class="v-note">${esc(v.rrNote)} · норма ${LAB_NORM.rr[0]}–${LAB_NORM.rr[1]}</div>
-          </div>
-        </div>
+        ${vitalsHtml(v, accent)}
         <div class="info-sec"><h5>${ill ? 'Что происходит в организме' : 'Как реагирует организм'}</h5>
           <ol class="chain">${sc.chain.map((c) => `<li><span class="sys" style="--c:${c.c}">${esc(c.sys)}</span>${esc(c.t)}</li>`).join('')}</ol>
         </div>
@@ -400,19 +498,22 @@ export function initLab(ctx) {
         </div>
         <div class="info-sec"><h5>${ill ? 'Что делать' : 'Общие правила первой помощи'}</h5>
           <ul>${urgent ? '<li><b>Сначала вызовите скорую: 112 или 103</b></li>' : ''}${sc.help.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-        </div>
-        <p class="disclaimer">Учебная схема: значения пульса и дыхания примерные (для взрослого в покое), у детей нормы выше. Симулятор не ставит диагноз и не заменяет врача. Если человеку по‑настоящему плохо, звоните 112.</p>
+        </div>`}
+        <p class="disclaimer">${train ? 'Учебная схема для здорового взрослого: шкалы условные, рост мышц показан с запасом, у каждого свой темп. При болезни или после перерыва сначала спросите врача.' : 'Учебная схема: значения пульса и дыхания примерные (для взрослого в покое), у детей нормы выше.'} Симулятор не ставит диагноз и не заменяет врача. Если человеку по‑настоящему плохо, звоните 112.</p>
       </div>`;
     panel.classList.toggle('min', lab.collapsed);
     panel.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => { if (SC[b.dataset.sc] !== lab.scenario) { lab.mode = 'stable'; applyScenario(SC[b.dataset.sc]); } }));
     panel.querySelector('.scen-list').scrollLeft = scroll;
     panel.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => {
-      if ((b.dataset.kind === 'disease') === ill) return;
+      if (b.dataset.kind === kind) return;
       lab.mode = 'stable';
-      applyScenario((b.dataset.kind === 'disease' ? DISEASES : SCENARIOS)[0]);
+      applyScenario(LISTS[b.dataset.kind][0]);
       panel.querySelector('.scen-list').scrollLeft = 0;
     }));
     panel.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+    panel.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setTraining({ stage: +b.dataset.stage })));
+    panel.querySelectorAll('[data-effort]').forEach((b) => (b.onclick = () => setTraining({ effort: b.dataset.effort === '1' })));
+    panel.querySelectorAll('[data-part]').forEach((b) => (b.onclick = () => pickPart(sc.parts.find((p) => p.id === b.dataset.part))));
     $('#labCollapse').onclick = () => { lab.collapsed = !lab.collapsed; render(); };
   }
 
@@ -432,6 +533,9 @@ export function initLab(ctx) {
     if (!lab.active) return;
     lab.active = false;
     restoreEmissive(lab.focused); restoreEmissive(lab.tinted);
+    for (const id of [...grown.keys()]) setGrowth(id, 0);
+    rest.clear();
+    state.heartK = state.breathK = 1;
     clearSpots();
     group.visible = false;
     state.labelFilter = null;
@@ -447,6 +551,7 @@ export function initLab(ctx) {
   lab.update = (dt, t, beatPhase) => {
     if (!lab.active || !lab.scenario) return;
     const sc = lab.scenario, urgent = lab.mode === 'urgent';
+    updateGrowth(dt);
     const speed = urgent ? 1.9 : 1;
     const scale = urgent ? 1.35 : 1;
     let best = null;
@@ -462,13 +567,14 @@ export function initLab(ctx) {
       if (facing > 0.5 && (!best || facing > best.f)) best = { s, f: facing };
     }
     // органы в фокусе пульсируют в такт сердцу модели
-    const amt = (urgent ? 0.32 : 0.2) + (urgent ? 0.22 : 0.14) * beatPhase;
-    for (const id of lab.focused) paint(id, sc.color, amt);
+    const hot = urgent || lab.effort && isTraining();
+    const amt = (hot ? 0.32 : 0.2) + (hot ? 0.22 : 0.14) * beatPhase;
+    for (const id of lab.focused) paint(id, sc.glow || sc.color, amt);
     if (sc.tint) paint('skin', sc.tint, (urgent ? 0.22 : 0.12) + 0.06 * Math.sin(t * 2 * speed));
 
     // подпись зоны
     let anchor = best ? best.s.p : null;
-    if (!anchor && !sc.spots.length) anchor = new THREE.Vector3(0.2, 1.25, 0.1);
+    if (!anchor && !isTraining() && !sc.spots.length) anchor = new THREE.Vector3(0.2, 1.25, 0.1);
     if (anchor) {
       proj.copy(anchor).project(camera);
       const W = stage.clientWidth, H = stage.clientHeight;
