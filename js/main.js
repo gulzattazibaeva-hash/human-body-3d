@@ -124,7 +124,7 @@ setTimeout(() => {
     ager = initAge(body);
     buildUI();
     setupAge();
-    lab = initLab({ setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
+    lab = initLab({ body, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
     applyVisibilityImmediate();
     $('#loading').classList.add('done');
     onResize();

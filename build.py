@@ -27,7 +27,7 @@ imports = {
     'three/addons/environments/RoomEnvironment.js': data_url(read('vendor/three/RoomEnvironment.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'lab.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'gear.js', 'lab.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -50,7 +50,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'body', 'quiz', 'age', 'diseases', 'training', 'lab', 'main']
+order = ['geometry', 'data', 'face', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'gear', 'lab', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:
