@@ -1,5 +1,5 @@
 // =============================================================
-//  lab.js — «Лаборатория»: учебные сценарии травм, болезней, тренировок и работы.
+//  lab.js — «Лаборатория»: учебные сценарии травм, болезней, тренировок, работы и танцы.
 //  Показывает схематичную зону воздействия на модели и общие
 //  реакции организма (пульс, дыхание, работа систем).
 //  Только учебная схема: без натуралистичных изображений,
@@ -12,6 +12,9 @@ import { JOBS } from './jobs.js';
 import { initGear } from './gear.js';
 import { EFFECTS } from './effects.js';
 import { initAir } from './air.js';
+import { DANCES, DANCE_TIME, DANCE_K, DANCE_STAGES, TEMPO } from './dances.js';
+import { movePose } from './moves.js';
+import { initMusic } from './music.js';
 
 export const LAB_NORM = { hr: [60, 90], rr: [12, 20] }; // взрослый в покое
 
@@ -243,10 +246,12 @@ export function initLab(ctx) {
   const { scene, camera, structures, state, panel, stage, esc } = ctx;
   const $ = (s) => document.querySelector(s);
   const atlas = $('#atlas');
-  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS, ...JOBS].map((s) => [s.id, s]));
-  const LISTS = { injury: SCENARIOS, disease: DISEASES, training: TRAININGS, job: JOBS };
+  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS, ...JOBS, ...DANCES].map((s) => [s.id, s]));
+  const LISTS = { injury: SCENARIOS, disease: DISEASES, training: TRAININGS, job: JOBS, dance: DANCES };
   const air = initAir({ scene, structures });
   const gear = initGear({ scene, structures, body: ctx.body, state });
+  const music = initMusic(), poser = ctx.poser;
+  const dance = { beat: 0, tempo: 1, paused: false, view: 0, mix: false, until: 0 };
   const kindOf = (sc) => sc.kind || 'injury';
   const texZone = zoneTexture(), texWave = waveTexture();
   const group = new THREE.Group(); group.name = 'labZones';
@@ -316,11 +321,16 @@ export function initLab(ctx) {
   const mid = (r) => (r[0] + r[1]) / 2;
   const isTraining = () => lab.scenario.kind === 'training';
   const isJob = () => lab.scenario.kind === 'job';
+  const isDance = () => lab.scenario.kind === 'dance';
   // доля годового результата на выбранном этапе тренировок
   const gain = () => (isTraining() ? STAGE_K[lab.stage] : 0);
   function vitals() {
     const sc = lab.scenario;
     if (isJob()) return !lab.effort ? sc.calm : lab.guard ? sc.hot : EFFECTS[sc.id].bare;
+    if (isDance()) {
+      const k = DANCE_K[lab.stage] * (0.7 + 0.3 * TEMPO[dance.tempo][1]), up = (r, b) => r.map((x, i) => Math.round(b[i] + (x - b[i]) * k));
+      return { hr: up(sc.hr, [70, 80]), rr: up(sc.rr, [13, 17]) };
+    }
     if (!isTraining()) return sc.modes[lab.mode];
     const src = lab.effort ? sc.work : sc.rest, k = gain();
     const mix = ([a, b]) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
@@ -331,7 +341,7 @@ export function initLab(ctx) {
     state.hr = mid(v.hr); state.rr = mid(v.rr);
     state.heartK = 1 + (lab.scenario.heart || 0) * gain();
     // вдох глубже от тренированности и во время занятия
-    state.breathK = isTraining() ? 1 + lab.scenario.breath * gain() + (lab.effort ? 0.8 : 0) : isJob() && lab.effort ? 1.7 : 1;
+    state.breathK = isTraining() ? 1 + lab.scenario.breath * gain() + (lab.effort ? 0.8 : 0) : (isJob() && lab.effort) || isDance() ? 1.7 : 1;
   }
 
   // рост мышц: точки сдвигаются вдоль нормали, исходная форма хранится рядом
@@ -369,13 +379,51 @@ export function initLab(ctx) {
     lab.tinted = new Set(sc.tint ? ['skin'] : []);
     lab.chat = [];
     dressUp();
+    if (sc.kind === 'dance') startDance(sc); else stopDance();
     applyLook(sc);
     state.labelFilter = lab.focused;
-    buildSpots(sc);
+    if (sc.kind === 'dance') clearSpots(); else buildSpots(sc);
     applyVitals();
     if (fly) flyToScenario(sc);
     render();
     panel.scrollTop = 0;
+  }
+  // ---- танцы ----
+  const VIEWS = [['В костюме', ['skin'], 1, 1], ['Мышцы', ['skin', 'muscles'], 0.1, 1], ['Скелет', ['skin', 'skeleton'], 0.14, 1], ['Органы', ['skin', 'organs', 'circulatory', 'respiratory', 'skeleton'], 0.12, 1]];
+  const rate = () => lab.scenario.bpm / 60 * TEMPO[dance.tempo][1];
+  function startDance(sc) {
+    dance.beat = 0; dance.until = 32;
+    if (poser.on) poser.unwind(movePose(sc.id, 0).stage[2]); else { poser.start(); lab.stage = 1; }
+    if (!dance.paused) music.play(sc.id, 0);
+  }
+  function stopDance() { if (poser.on) { poser.stop(); music.stop(); dance.mix = dance.paused = false; } }
+  function updateDance(dt) {
+    if (!isDance()) return;
+    const sc = lab.scenario;
+    if (!dance.paused) dance.beat += dt * rate();
+    poser.to(movePose(sc.id, dance.beat), 1 - Math.exp(-dt * 17));
+    if (dance.paused) return;
+    music.update(dance.beat, rate());
+    if (dance.mix && dance.beat > dance.until) nextDance();
+  }
+  function nextDance() { // «нон-стоп» и «случайный»: любой другой танец
+    const rest = DANCES.filter((d) => d !== lab.scenario), top = panel.scrollTop;
+    applyScenario(rest[Math.floor(Math.random() * rest.length)], { fly: false });
+    panel.scrollTop = top;
+  }
+  function setDance(o) {
+    Object.assign(dance, o);
+    if ('view' in o) { restoreEmissive(lab.focused); lab.part = null; lab.focused = new Set(); state.labelFilter = lab.focused; applyLook(lab.scenario); }
+    if ('paused' in o) { if (o.paused) music.stop(); else music.play(lab.scenario.id, dance.beat); }
+    applyVitals(); render();
+  }
+  function pickBody(o) { // показать, что работает в этом танце
+    restoreEmissive(lab.focused);
+    lab.part = lab.part === o ? null : o;
+    lab.focused = new Set(lab.part ? o[0] : []);
+    state.labelFilter = lab.focused;
+    if (lab.part) { const sy = structures.get(o[0][0]).systems; dance.view = sy.includes('muscles') ? 1 : sy.includes('skeleton') ? 2 : 3; }
+    applyLook(lab.scenario); render();
   }
   // ---- последствия для органов ----
   const jobOrgans = (sc) => EFFECTS[sc.id].organs.flatMap((o) => o[0]);
@@ -404,6 +452,7 @@ export function initLab(ctx) {
   }
   function dressUp() {
     const sc = lab.scenario;
+    if (isDance()) { gear.wear(sc.look); poser.patch(gear.group); return; }
     if (!isJob()) { gear.wear(null); return; }
     const e = EFFECTS[sc.id], bare = lab.effort && !lab.guard;
     gear.wear(sc.look, { mask: lab.effort && lab.guard ? e.mask : null, noHat: bare && e.bare.noHat });
@@ -427,7 +476,12 @@ export function initLab(ctx) {
   // «Работа»: снаружи — человек в форме, внутри — органы, которым труднее всего
   function applyLook(sc) {
     state.labHide.clear();
-    if (isJob() && !lab.inside) ctx.applyLayers(['skin'], 1, 1);
+    if (isDance()) {
+      const [, on, skin, mus] = VIEWS[dance.view], need = new Set(on);
+      for (const id of lab.focused) { const sy = structures.get(id).systems; if (!sy.some((q) => need.has(q))) need.add(sy[0]); }
+      if (dance.view === 3) { state.labHide.add('skull'); state.labHide.add('ribs'); }
+      ctx.applyLayers([...need], skin, mus);
+    } else if (isJob() && !lab.inside) ctx.applyLayers(['skin'], 1, 1);
     else if (isJob()) {
       // слои подбираются так, чтобы были видны все органы из списка последствий
       const ids = jobOrgans(sc), on = new Set(['skin', ...sc.layers]);
@@ -472,6 +526,7 @@ export function initLab(ctx) {
   function flyToScenario(sc) {
     if (isJob() && lab.inside) { flyToOrgans(jobOrgans(sc).filter((id) => !['skin', 'aorta', 'legVeins', 'armVeins', 'armNerves', 'sciatic'].includes(id)), 1.55); return; }
     if (isJob()) { flyToView({ target: [0, 0.97, 0], dir: [0.42, 0.06, 1], dist: 3.45 }); return; }
+    if (isDance()) { flyToView({ target: [0, 0.98, 0], dir: [0.22, 0.1, 1], dist: sheet() ? 4.6 : 4 }); return; }
     if (sc.view) { flyToView(sc.view); return; }
     if (!sc.cam || !lab.spots.length) { ctx.resetView(); return; }
     const p = lab.spots[0].p.clone();
@@ -511,8 +566,8 @@ export function initLab(ctx) {
         <div class="v-note">${note ? esc(note) + ' · ' : ''}норма${note ? '' : ' в покое'} ${norm[0]}–${norm[1]}</div>
       </div>`;
     return `<div class="vitals">
-      ${card(`<span class="beat" style="animation-duration:${(60 / state.hr).toFixed(2)}s;color:${accent}">♥</span>Пульс`, v.hr, 'уд/мин', LAB_NORM.hr, isTraining() || isJob() ? 190 : 160, v.hrNote)}
-      ${card(`<span class="breath" style="animation-duration:${(60 / state.rr).toFixed(2)}s;background:${accent}"></span>Дыхание`, v.rr, 'вд/мин', LAB_NORM.rr, isTraining() || isJob() ? 50 : 40, v.rrNote)}
+      ${card(`<span class="beat" style="animation-duration:${(60 / state.hr).toFixed(2)}s;color:${accent}">♥</span>Пульс`, v.hr, 'уд/мин', LAB_NORM.hr, isTraining() || isJob() || isDance() ? 190 : 160, v.hrNote)}
+      ${card(`<span class="breath" style="animation-duration:${(60 / state.rr).toFixed(2)}s;background:${accent}"></span>Дыхание`, v.rr, 'вд/мин', LAB_NORM.rr, isTraining() || isJob() || isDance() ? 50 : 40, v.rrNote)}
     </div>`;
   }
   // панель раздела «Работа»: форма/внутри, обычный день/тяжёлый момент, вопросы
@@ -552,6 +607,40 @@ export function initLab(ctx) {
         <div class="info-sec"><h5>Если работать долго</h5><dl class="course">${sc.course.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
         <div class="info-sec signs-ok"><h5>Как себя берегут</h5><ul>${sc.protect.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`;
   }
+  // панель раздела «Танцы»
+  function danceBody(sc, v) {
+    const st = lab.stage, asked = lab.chat;
+    return `
+        <div class="deck">
+          <button data-dance="pause" class="${dance.paused ? 'on' : ''}">${dance.paused ? '▶ Танцевать' : '❚❚ Пауза'}</button>
+          <button data-dance="music" aria-pressed="${music.on}" class="${music.on ? 'on' : ''}">${music.on ? '♫ Музыка включена' : '♫ Музыка выключена'}</button>
+          <button data-dance="random">⚄ Случайный танец</button>
+          <button data-dance="mix" aria-pressed="${dance.mix}" class="${dance.mix ? 'on' : ''}">∞ Дискотека нон‑стоп</button>
+        </div>
+        <p class="lab-lead">${esc(sc.lead)}</p>
+        <div class="info-sec"><h5>Кого показать</h5><div class="parts">${VIEWS.map((q, i) => `<button class="${i === dance.view ? 'on' : ''}" aria-pressed="${i === dance.view}" data-dview="${i}">${q[0]}</button>`).join('')}</div></div>
+        <div class="info-sec"><h5>Темп</h5><div class="parts">${TEMPO.map((q, i) => `<button class="${i === dance.tempo ? 'on' : ''}" aria-pressed="${i === dance.tempo}" data-tempo="${i}">${q[0]}</button>`).join('')}</div></div>
+        <div class="info-sec"><h5>Что будет, если танцевать…</h5>
+          <div class="stages" role="radiogroup" aria-label="Сколько танцевать">${DANCE_TIME.map((t, i) => `<button role="radio" aria-checked="${i === st}" class="${i === st ? 'on' : i < st ? 'past' : ''}" data-stage="${i}"><i></i>${t}</button>`).join('')}</div>
+          <div class="stage-note" style="--c:${sc.color}">${esc(DANCE_STAGES[st])}</div>
+        </div>
+        ${vitalsHtml(v, '#fb923c')}
+        <p class="skill-key" style="margin:8px 0 0">Энергия: ${esc(sc.kcal)}, примерно для взрослого весом 70 кг.</p>
+        <div class="info-sec"><h5>Что работает в теле</h5>
+          <div class="organs">${sc.body.map((o, i) => `<button class="${lab.part === o ? 'on' : ''}" aria-pressed="${lab.part === o}" data-dbody="${i}" style="--c:${sc.color}"><span><b>${esc(o[1])}</b></span><small>${esc(o[2])}</small></button>`).join('')}</div>
+          <p class="skill-key">Нажмите, и эта часть засветится прямо в танце.</p>
+        </div>
+        <div class="info-sec"><h5>Задайте вопрос танцору</h5>
+          <div class="chat" aria-live="polite">
+            <p class="msg him"><b>Танцор</b>Привет! Спрашивай, я отвечу прямо на ходу.</p>
+            ${asked.map((i) => `<p class="msg me">${esc(sc.ask[i][0])}</p><p class="msg him"><b>Танцор</b>${esc(sc.ask[i][1])}</p>`).join('')}
+          </div>
+          <div class="asks">${sc.ask.map((q, i) => (asked.includes(i) ? '' : `<button data-ask="${i}">${esc(q[0])}</button>`)).join('')}</div>
+        </div>
+        <div class="info-sec"><h5>Что будет, если…</h5>${sc.whatif.map(([q, a]) => `<details class="whatif"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+        <div class="info-sec signs-ok"><h5>Как танцевать безопасно</h5><ul><li>Разминка 5 минут до и спокойные шаги после</li><li>Свободное место вокруг и нескользкая обувь</li><li>Вода и отдых, когда устали</li></ul></div>
+        <div class="info-sec signs-bad"><h5>Остановитесь и звоните 112</h5><ul><li>Боль или сильное сжатие в груди</li><li>Человек теряет сознание</li><li>Не хватает воздуха, и в покое не проходит</li></ul></div>`;
+  }
   // панель раздела «Тренировки»: этап времени, отдых/занятие, шкалы
   function trainingBody(sc, v) {
     const st = lab.stage, p = lab.part;
@@ -582,14 +671,15 @@ export function initLab(ctx) {
     const sc = lab.scenario, v = vitals(), urgent = lab.mode === 'urgent';
     atlas.classList.toggle('lab-urgent', urgent);
     sos.classList.toggle('urgent', urgent);
+    sos.hidden = isDance() && sheet(); // на телефоне плашка закрыла бы голову танцора, совет про 112 есть в панели
     const accent = urgent ? '#f87171' : '#4ade80';
-    const kind = kindOf(sc), ill = kind === 'disease', train = kind === 'training', job = kind === 'job', list = LISTS[kind];
+    const kind = kindOf(sc), ill = kind === 'disease', train = kind === 'training', job = kind === 'job', dan = kind === 'dance', list = LISTS[kind];
     const scroll = panel.querySelector('.scen-list')?.scrollLeft || 0;
     panel.innerHTML = `
       <div class="lab-top">
         <div class="lab-grab"><button id="labCollapse" class="lab-collapse" aria-label="${lab.collapsed ? 'Развернуть панель' : 'Свернуть панель'}">${lab.collapsed ? '▲' : '▼'}</button></div>
         <div class="kind" role="tablist" aria-label="Раздел">
-          ${[['injury', 'Травмы'], ['disease', 'Болезни'], ['training', 'Тренировки'], ['job', 'Работа']].map(([k, t]) => `<button role="tab" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}" data-kind="${k}">${t} <small>${LISTS[k].length}</small></button>`).join('')}
+          ${[['injury', 'Травмы'], ['disease', 'Болезни'], ['training', 'Тренировки'], ['job', 'Работа'], ['dance', 'Танцы']].map(([k, t]) => `<button role="tab" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}" data-kind="${k}">${t} <small>${LISTS[k].length}</small></button>`).join('')}
         </div>
         <div class="scen-list" role="tablist">
           ${list.map((s) => `<button class="scen ${s === sc ? 'on' : ''}" data-sc="${s.id}" role="tab" aria-selected="${s === sc}" style="--c:${s.color}"><i>${s.icon}</i>${esc(s.name)}</button>`).join('')}
@@ -598,9 +688,9 @@ export function initLab(ctx) {
       <div class="lab-body ${lab.shown === sc ? 'still' : ''}">
         <div class="lab-title" style="--c:${sc.color}">
           <span class="lab-ico">${sc.icon}</span>
-          <div><h2>${esc(sc.name)}</h2><div class="zone-name">${job ? 'Труднее всего' : train ? 'Что тренируется' : ill ? 'Где болезнь' : 'Зона воздействия'}: <b>${esc(sc.zoneName)}</b></div></div>
+          <div><h2>${esc(sc.name)}</h2><div class="zone-name">${dan ? 'Что развивает' : job ? 'Труднее всего' : train ? 'Что тренируется' : ill ? 'Где болезнь' : 'Зона воздействия'}: <b>${esc(sc.zoneName)}</b></div></div>
         </div>
-        ${job ? jobBody(sc, v) : train ? trainingBody(sc, v) : `<div class="seg" role="radiogroup" aria-label="Состояние">
+        ${dan ? danceBody(sc, v) : job ? jobBody(sc, v) : train ? trainingBody(sc, v) : `<div class="seg" role="radiogroup" aria-label="Состояние">
           <button role="radio" aria-checked="${!urgent}" class="${!urgent ? 'on ok' : ''}" data-mode="stable"><i></i>Стабильное состояние</button>
           <button role="radio" aria-checked="${urgent}" class="${urgent ? 'on bad' : ''}" data-mode="urgent"><i></i>Требуется срочная помощь</button>
         </div>
@@ -617,7 +707,7 @@ export function initLab(ctx) {
         <div class="info-sec"><h5>${ill ? 'Что делать' : 'Общие правила первой помощи'}</h5>
           <ul>${urgent ? '<li><b>Сначала вызовите скорую: 112 или 103</b></li>' : ''}${sc.help.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
         </div>`}
-        <p class="disclaimer">${job ? 'Учебная схема для здорового взрослого: числа примерные, у каждого человека всё немного иначе. Ответы написаны заранее, это не настоящий специалист.' : train ? 'Учебная схема для здорового взрослого: шкалы условные, рост мышц показан с запасом, у каждого свой темп. При болезни или после перерыва сначала спросите врача.' : 'Учебная схема: значения пульса и дыхания примерные (для взрослого в покое), у детей нормы выше.'} Симулятор не ставит диагноз и не заменяет врача. Если человеку по‑настоящему плохо, звоните 112.</p>
+        <p class="disclaimer">${dan ? 'Учебная схема для здорового взрослого: числа примерные, движения упрощены. Ответы написаны заранее. При болезни сначала спросите врача.' : job ? 'Учебная схема для здорового взрослого: числа примерные, у каждого человека всё немного иначе. Ответы написаны заранее, это не настоящий специалист.' : train ? 'Учебная схема для здорового взрослого: шкалы условные, рост мышц показан с запасом, у каждого свой темп. При болезни или после перерыва сначала спросите врача.' : 'Учебная схема: значения пульса и дыхания примерные (для взрослого в покое), у детей нормы выше.'} Симулятор не ставит диагноз и не заменяет врача. Если человеку по‑настоящему плохо, звоните 112.</p>
       </div>`;
     lab.shown = sc;
     panel.classList.toggle('min', lab.collapsed);
@@ -631,6 +721,16 @@ export function initLab(ctx) {
     }));
     panel.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
     panel.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setTraining({ stage: +b.dataset.stage })));
+    panel.querySelectorAll('[data-dview]').forEach((b) => (b.onclick = () => setDance({ view: +b.dataset.dview })));
+    panel.querySelectorAll('[data-tempo]').forEach((b) => (b.onclick = () => setDance({ tempo: +b.dataset.tempo })));
+    panel.querySelectorAll('[data-dbody]').forEach((b) => (b.onclick = () => pickBody(sc.body[+b.dataset.dbody])));
+    panel.querySelectorAll('[data-dance]').forEach((b) => (b.onclick = () => {
+      const a = b.dataset.dance;
+      if (a === 'pause') setDance({ paused: !dance.paused });
+      else if (a === 'music') { music.toggle(); render(); }
+      else if (a === 'random') { dance.paused = false; nextDance(); }
+      else { dance.mix = !dance.mix; dance.until = dance.beat + 16; if (dance.mix && dance.paused) setDance({ paused: false }); else render(); }
+    }));
     panel.querySelectorAll('[data-effort]').forEach((b) => (b.onclick = () => setTraining({ effort: b.dataset.effort === '1' })));
     panel.querySelectorAll('[data-moment]').forEach((b) => (b.onclick = () => setMoment(b.dataset.moment[0] === '1', b.dataset.moment[1] === '1')));
     panel.querySelectorAll('[data-organ]').forEach((b) => (b.onclick = () => pickOrgan(EFFECTS[sc.id].organs[+b.dataset.organ])));
@@ -664,7 +764,7 @@ export function initLab(ctx) {
     restoreEmissive(lab.focused); restoreEmissive(lab.tinted);
     for (const id of [...grown.keys()]) setGrowth(id, 0);
     rest.clear();
-    gear.wear(null); air.set(null, null);
+    gear.wear(null); air.set(null, null); stopDance();
     for (const [id, q] of [...soot]) setSoot(id, 0, q.color);
     state.heartK = state.breathK = 1;
     state.labHide.clear();
@@ -684,7 +784,8 @@ export function initLab(ctx) {
     if (!lab.active || !lab.scenario) return;
     const sc = lab.scenario, urgent = lab.mode === 'urgent';
     updateGrowth(dt);
-    gear.update(lab.inside); // внутри тела снаряжение не заслоняет органы
+    updateDance(dt);
+    gear.update(isDance() ? dance.view > 0 : lab.inside); // внутри тела снаряжение не заслоняет органы
     const speed = urgent ? 1.9 : 1;
     const scale = urgent ? 1.35 : 1;
     let best = null;
@@ -700,7 +801,7 @@ export function initLab(ctx) {
       if (facing > 0.5 && (!best || facing > best.f)) best = { s, f: facing };
     }
     // органы в фокусе пульсируют в такт сердцу модели
-    const hot = urgent || lab.effort && (isTraining() || isJob());
+    const hot = urgent || isDance() || lab.effort && (isTraining() || isJob());
     const amt = (hot ? 0.32 : 0.2) + (hot ? 0.22 : 0.14) * beatPhase;
     if (!isJob()) for (const id of lab.focused) paint(id, sc.glow || sc.color, amt);
     updateEffects(dt, t, beatPhase);
@@ -708,7 +809,7 @@ export function initLab(ctx) {
 
     // подпись зоны
     let anchor = best ? best.s.p : null;
-    if (!anchor && !isTraining() && !isJob() && !sc.spots.length) anchor = new THREE.Vector3(0.2, 1.25, 0.1);
+    if (!anchor && !isTraining() && !isJob() && !isDance() && !sc.spots.length) anchor = new THREE.Vector3(0.2, 1.25, 0.1);
     if (anchor) {
       proj.copy(anchor).project(camera);
       const W = stage.clientWidth, H = stage.clientHeight;
@@ -723,5 +824,6 @@ export function initLab(ctx) {
   };
 
   group.visible = false;
+  lab.dance = dance;
   return lab;
 }

@@ -151,6 +151,21 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
       lathe([[1.08, 0], [1.08, 0.062]], w);
       lathe([[1.08, 0.06], [1.32, 0.085], [1.42, 0.115], [1.32, 0.145], [0.95, 0.162], [0.4, 0.168], [0, 0.168]], w);
     },
+    fedora(l) {
+      const m = std(l.hatColor, { roughness: 0.85 }), h = H() + 0.035;
+      lathe([[1.1, 0], [1.12, h * 0.3], [1.02, h * 0.8], [0.85, h], [0.5, h * 0.97], [0, h * 0.9]], m);
+      lathe([[1.1, 0.008], [1.62, 0.004], [1.66, 0.008], [1.1, 0.002]], m);
+      lathe([[1.115, 0.006], [1.135, h * 0.24]], std('#f4f1ea'));
+    },
+    papakha() {
+      const m = std('#2a2522', { roughness: 1 }), h = H() + 0.05;
+      lathe([[1.14, -0.004], [1.24, h * 0.1], [1.26, h * 0.5], [1.22, h * 0.9], [1.0, h], [0, h * 0.97]], m);
+    },
+    takiya(l) {
+      const h = H() + 0.016, gold = std('#e0b83a', { metalness: 0.4, roughness: 0.4 });
+      lathe([[1.1, 0.004], [1.11, h * 0.6], [1.0, h * 0.9], [0.6, h], [0, h * 1.03]], std(l.hatColor, { roughness: 0.8 }));
+      lathe([[1.115, 0.008], [1.12, h * 0.16]], gold); lathe([[1.12, h * 0.46], [1.12, h * 0.54]], gold);
+    },
     phones() {
       const d = std('#1f2430'), a = std('#8b5cf6'), r = head.hw + 0.016;
       const band = put(new THREE.TorusGeometry(1, 0.06, 10, 40, Math.PI), d, 0, 1.65, head.cz - 0.005); band.scale.set(r, head.top - 1.65 + 0.022, 0.12);
@@ -274,5 +289,5 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     kit.mat.depthWrite = op > 0.5;
   }
   group.visible = false;
-  return { wear, update, get look() { return look; } };
+  return { wear, update, group, get look() { return look; } };
 }

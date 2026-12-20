@@ -8,6 +8,7 @@ import { buildBody } from './body.js';
 import { DATA, SYSTEMS, FIELD_LABELS } from './data.js';
 import { initQuiz } from './quiz.js';
 import { initLab } from './lab.js';
+import { initPose } from './pose.js';
 import { initAge, ageInfo, yearsWord, ADULT_AGE } from './age.js';
 
 const $ = (s) => document.querySelector(s);
@@ -85,7 +86,7 @@ controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.minDistance = 0.12;
-controls.maxDistance = 6;
+controls.maxDistance = 8;
 controls.zoomToCursor = true;
 controls.autoRotateSpeed = 1.2;
 
@@ -112,7 +113,7 @@ const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2, 0
   }
 }
 
-let body, structures, lab = null, ager = null;
+let body, structures, lab = null, ager = null, poser = null;
 const meshList = [];
 
 // ---------------- построение ----------------
@@ -123,9 +124,10 @@ setTimeout(() => {
     scene.add(body.root);
     for (const s of structures.values()) for (const m of s.meshes) meshList.push(m);
     ager = initAge(body);
+    poser = initPose(body.root);
     buildUI();
     setupAge();
-    lab = initLab({ body, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
+    lab = initLab({ body, poser, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
     applyVisibilityImmediate();
     $('#loading').classList.add('done');
     onResize();
@@ -370,7 +372,7 @@ function updateLabels() {
     if (!L) continue;
     const show = (state.labelFilter ? state.labelFilter.has(s.id) : (state.labels || s.id === state.selected)) && s.fade > 0.6 && layerFactor(s) > 0.2;
     if (!show) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
-    proj.copy(s.anchorPoint).project(camera);
+    poser.point(proj.copy(s.anchorPoint)).project(camera);
     if (proj.z > 1) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
     const x = (proj.x * 0.5 + 0.5) * W, y = (-proj.y * 0.5 + 0.5) * H;
     const pri = s.id === state.selected ? -1e6 : s.id === state.hovered ? -1e5 : camera.position.distanceTo(s.anchorPoint);
@@ -432,7 +434,8 @@ function loop() {
   if (state.flow) body.updateFlow(t);
 
   if (state.selected) setHighlight(structures.get(state.selected), 0.2 + 0.1 * Math.sin(t * 4));
-  if (pointer && !downAt && t - lastPick > 0.05) {
+  if (poser.on) { if (state.hovered) setHover(null); } // танцора указателем не поймать
+  else if (pointer && !downAt && t - lastPick > 0.05) {
     lastPick = t;
     const h = pick(pointer.x, pointer.y);
     setHover(h);
