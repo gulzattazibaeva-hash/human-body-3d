@@ -28,6 +28,7 @@ const state = {
   hovered: null,
   isolate: null,
   hidden: new Set(),
+  labHide: new Set(), // что лаборатория убирает, чтобы не заслоняло органы
   clothes: true,     // переключатель «Одежда»
   clothFade: 1,      // текущая непрозрачность одежды (плавно)
   hr: 72, rr: 13,    // частота сердцебиения и дыхания модели (меняет «Лаборатория»)
@@ -138,7 +139,7 @@ setTimeout(() => {
 // ---------------- видимость и прозрачность ----------------
 function structVisible(s) {
   if (state.isolate) return s.id === state.isolate;
-  if (state.hidden.has(s.id)) return false;
+  if (state.hidden.has(s.id) || state.labHide.has(s.id)) return false;
   return s.systems.some((sys) => state.layers[sys]);
 }
 function layerFactor(s) {

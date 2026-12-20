@@ -48,10 +48,13 @@ export function buildBody() {
         m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5, clearcoat: 0.06 });
         break;
       case 'skinv': // кожа головы с раскраской по вершинам (губы, брови, ноздри)
-        m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5, clearcoat: 0.06 });
+        m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.64, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.6 });
         break;
       case 'eye':
-        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.12, clearcoat: 1 });
+        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.15 });
+        break;
+      case 'hair':
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
         break;
       case 'muscle':
         m = new THREE.MeshPhysicalMaterial({ color, map: fiberTexture(), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
@@ -75,7 +78,7 @@ export function buildBody() {
       default:
         m = new THREE.MeshStandardMaterial({ color });
     }
-    if ('envMapIntensity' in m) m.envMapIntensity = kind === 'skin' || kind === 'skinv' ? 0.35 : 0.45;
+    if ('envMapIntensity' in m) m.envMapIntensity = kind === 'skin' || kind === 'skinv' || kind === 'hair' ? 0.35 : 0.45;
     m.userData.baseOpacity = o.opacity ?? 1;
     m.userData.kind = kind;
     m.userData.baseEmissive = m.emissive ? m.emissive.clone() : null;
@@ -96,7 +99,7 @@ export function buildBody() {
     if (o.rot) mesh.rotation.set(o.rot[0], o.rot[1], o.rot[2]);
     if (o.scale) mesh.scale.set(...o.scale);
     mesh.userData = { sid: id, part: o.part || null };
-    if (kind === 'skin' || kind === 'skinv' || kind === 'eye') mesh.renderOrder = 5;
+    if (kind === 'skin' || kind === 'skinv' || kind === 'eye' || kind === 'hair') mesh.renderOrder = 5;
     (o.parent || root).add(mesh);
     s.meshes.push(mesh);
     if (o.anchor) s.anchors.push(mesh);

@@ -127,6 +127,27 @@ function warp(T, x, y, z, nx, ny, nz, o) {
 }
 
 // ---------------- кожа: детская гладкая / морщины и пигментные пятна ----------------
+// волосы: у малыша светлее, с возрастом седеют; под головным убором прячутся
+function patchHair(mat, uniforms) {
+  mat.userData.hatY = { value: 9 };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uHatY = mat.userData.hatY;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uOld, uBaby, uHatY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if (vRest.y > uHatY) discard;
+{
+  float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.2, 0.1) * (0.7 + 6.0 * l), uBaby * 0.75);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.75 + 7.0 * l), smoothstep(0.15, 0.85, uOld));
+}`);
+  };
+  mat.customProgramCacheKey = () => 'hair-age';
+  mat.needsUpdate = true;
+}
 function patchSkin(mat, uniforms) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby;
@@ -224,7 +245,10 @@ export function initAge(body) {
   for (const s of structures.values()) items.set(s, s.meshes.map(capture));
   const clothItems = [];
   clothes.traverse((m) => { if (m.isMesh) clothItems.push(capture(m)); });
-  for (const m of structures.get('skin').materials) if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
+  for (const m of structures.get('skin').materials) {
+    if (m.userData.kind === 'hair') patchHair(m, uniforms);
+    else if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
+  }
 
   const flows = [];
   for (const s of structures.values()) for (const e of s.extras) for (const f of e.userData.flows) flows.push({ tab: f.table.pts, rest: Float32Array.from(f.table.pts) });

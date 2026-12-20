@@ -9,7 +9,7 @@
 //  от макушки до подбородка ~23 см, межзрачковое расстояние ~6,2 см).
 // =============================================================
 import * as THREE from 'three';
-import { V, smoothstep, varTube, blob } from './geometry.js';
+import { V, smoothstep, varTube, blob, noise3, interp } from './geometry.js';
 
 export const HC = V(0, 1.645, 0); // центр головы в мировых координатах
 
@@ -21,7 +21,7 @@ function headPoint(v, out) {
   const rx = 0.0785, ry = top ? 0.106 : 0.124, rzF = 0.094, rzB = 0.112;
   const h = Math.sqrt(Math.max(0, 1 - v.y * v.y));
   // нижняя часть головы полнее эллипсоида: челюсть не сходится в точку
-  const hh = top ? Math.pow(h, 0.7) : Math.pow(h, 0.62 - 0.12 * smoothstep(-0.35, 0.35, v.z)); // плавно, без шва
+  const hh = top ? Math.pow(h, 0.8) : Math.pow(h, 0.62 - 0.12 * smoothstep(-0.35, 0.35, v.z)); // плавно, без шва
   const hx = h > 1e-6 ? v.x / h : 0, hz = h > 1e-6 ? v.z / h : 1;
   let x = rx * hx * hh;
   let y = ry * v.y;
@@ -32,7 +32,7 @@ function headPoint(v, out) {
   // нижняя челюсть: сужение к подбородку спереди
   const t = smoothstep(-0.015, -0.12, y);
   const front = smoothstep(-0.03, 0.07, z);
-  x *= 1 - (0.1 + 0.4 * front) * t * t;
+  x *= 1 - (0.1 + 0.3 * front) * t * t;
   // под подбородком и сзади челюсти — переход в шею, без «шара»
   if (z < 0.02 && y < -0.03) z = 0.02 + (z - 0.02) * (1 - 0.62 * smoothstep(-0.03, -0.1, y));
   // нижняя поверхность челюсти почти горизонтальна
@@ -45,18 +45,18 @@ function headPoint(v, out) {
   if (f > 0) {
     let dz = 0;
     for (const s of [-1, 1]) {
-      dz -= 0.0115 * g2(x - s * 0.031, y - 0.008, 0.019, 0.0135);               // глазницы
-      dz += 0.0065 * g2(x - s * 0.046, y + 0.02, 0.016, 0.013);                  // скулы
+      dz -= 0.0078 * g2(x - s * 0.031, y - 0.008, 0.021, 0.0125);               // глазницы
+      dz += 0.0042 * g2(x - s * 0.043, y + 0.024, 0.02, 0.016);                  // скулы
       x += s * 0.0035 * g2(x - s * 0.05, y + 0.02, 0.016, 0.014) * f;
-      dz -= 0.004 * g2(x - s * 0.043, y + 0.052, 0.014, 0.016);                  // щёки под скулами
-      dz -= 0.0018 * g2(x - s * 0.022, y + 0.045, 0.004, 0.016);                 // носогубные складки
+      dz += 0.0012 * g2(x - s * 0.038, y + 0.05, 0.018, 0.018);                  // щёки под скулами
+      dz -= 0.0004 * g2(x - s * 0.026, y + 0.043, 0.006, 0.014);                 // носогубные складки
     }
-    dz += 0.0045 * g2(y - 0.027, 0, 0.008, 1) * Math.exp(-((x / 0.05) ** 4));   // надбровные дуги
+    dz += 0.0022 * g2(y - 0.026, 0, 0.009, 1) * Math.exp(-((x / 0.05) ** 4));   // надбровные дуги
     dz -= 0.0025 * g2(x, y - 0.013, 0.012, 0.008);                               // переносица
     dz += 0.0045 * g2(x, y + 0.058, 0.03, 0.02);                                 // область рта
     dz -= 0.0012 * g2(x, y + 0.047, 0.004, 0.006);                               // желобок над губой
-    dz -= 0.0032 * g2(x, y + 0.08, 0.022, 0.0055);                               // подбородочно-губная борозда
-    dz += 0.0075 * g2(x, y + 0.1, 0.02, 0.012);                                  // подбородок
+    dz -= 0.0022 * g2(x, y + 0.08, 0.02, 0.007);                               // подбородочно-губная борозда
+    dz += 0.0055 * g2(x, y + 0.1, 0.024, 0.013);                                  // подбородок
     dz += noseH(x, y) + lipsH(x, y);
     z += dz * f;
   }
@@ -66,30 +66,32 @@ function headPoint(v, out) {
 
 // ---------- нос: высота над поверхностью лица ----------
 function noseH(x, y) {
-  if (y > 0.03 || y < -0.05 || Math.abs(x) > 0.03) return 0;
-  const down = smoothstep(0.016, -0.026, y);                       // спинка растёт от переносицы к кончику
-  const wb = 0.0062 + 0.0042 * smoothstep(0.0, -0.03, y);          // ширина спинки
-  const under = smoothstep(-0.0395, -0.0285, y);                   // нижняя сторона носа
-  let h = 0.0185 * Math.pow(down, 1.15) * Math.exp(-((x / wb) ** 2)) * under;
-  h += 0.0042 * g2(x, y + 0.0265, 0.0085, 0.0085) * under;         // округлый кончик
+  if (y > 0.03 || y < -0.052 || Math.abs(x) > 0.034) return 0;
+  const down = smoothstep(0.02, -0.027, y);                        // спинка растёт от переносицы к кончику
+  const wb = 0.0066 + 0.0032 * smoothstep(0.0, -0.028, y);         // ширина спинки
+  const under = smoothstep(-0.0425, -0.029, y);                    // нижняя сторона носа
+  let h = 0.0158 * Math.pow(down, 1.1) * Math.exp(-((x / wb) ** 2)) * under;
+  h += 0.0046 * g2(x, y + 0.0275, 0.0092, 0.0085) * under;         // округлый кончик
   for (const s of [-1, 1]) {
-    h += 0.0072 * g2(x - s * 0.0128, y + 0.0315, 0.0062, 0.0062) * smoothstep(-0.041, -0.031, y); // крылья носа
-    h -= 0.0011 * g2(Math.hypot(x - s * 0.0128, (y + 0.0315) * 1.1) - 0.0068, 0, 0.0014, 1);       // бороздка вокруг крыла
+    h += 0.0052 * g2(x - s * 0.0122, y + 0.0325, 0.0062, 0.0066) * smoothstep(-0.043, -0.033, y); // крылья носа
+    h -= 0.0006 * g2(Math.hypot(x - s * 0.0122, (y + 0.0325) * 1.1) - 0.0075, 0, 0.0022, 1);       // мягкая бороздка вокруг крыла
   }
   return h;
 }
 // ---------- губы ----------
-function lipsH(x, y) {
-  if (y > -0.045 || y < -0.078 || Math.abs(x) > 0.034) return 0;
-  const w = 0.0245, u = x / w;
-  if (Math.abs(u) > 1.3) return 0;
-  const side = Math.max(0, 1 - u * u);
-  const bow = 0.0011 * (0.7 * Math.exp(-(((Math.abs(u) - 0.3) / 0.17) ** 2)) - Math.exp(-((u / 0.18) ** 2)));
-  const upY = -0.0567 + bow, loY = -0.0648;
-  let h = 0.0034 * Math.pow(side, 0.55) * g2(0, y - upY, 1, 0.0034);
-  h += 0.0042 * Math.pow(side, 0.6) * g2(0, y - loY, 1, 0.0042);
-  h -= 0.0028 * Math.pow(side, 0.4) * g2(0, y + 0.0604, 1, 0.0011); // ротовая щель
-  for (const s of [-1, 1]) h -= 0.0016 * g2(x - s * w * 1.02, y + 0.0602, 0.0028, 0.0028); // уголки рта
+// уголки рта чуть приподняты — спокойное доброжелательное выражение
+const LIPW = 0.0232;
+const smile = (u) => 0.0024 * u * u;
+const bowOf = (u) => 0.0009 * (0.7 * Math.exp(-(((Math.abs(u) - 0.3) / 0.2) ** 2)) - Math.exp(-((u / 0.2) ** 2)));
+function lipsH(x, y0) {
+  if (y0 > -0.042 || y0 < -0.08 || Math.abs(x) > 0.034) return 0;
+  const u = x / LIPW;
+  if (Math.abs(u) > 1.35) return 0;
+  const y = y0 - smile(u), side = Math.max(0, 1 - u * u);
+  let h = 0.0026 * side * g2(0, y + 0.0567 - bowOf(u), 1, 0.0036);
+  h += 0.0036 * side * g2(0, y + 0.0652, 1, 0.0046);
+  h -= 0.0019 * Math.pow(side, 0.7) * g2(0, y + 0.0604, 1, 0.0012); // линия рта
+  for (const s of [-1, 1]) h -= 0.0009 * g2(x - s * LIPW * 1.03, y + 0.0603, 0.0032, 0.0032); // уголки
   return h;
 }
 
@@ -98,64 +100,127 @@ function faceColor(x, y, z, base, out) {
   out.copy(base);
   if (z < 0.03) return out;
   const tint = (c, k) => { if (k > 0.001) out.lerp(c, Math.min(1, k)); };
-  const w = 0.0245, u = x / w;
-  if (Math.abs(u) < 1.15) {
-    const side = smoothstep(1.15, 0.85, Math.abs(u));
-    const bow = 0.0011 * (0.7 * Math.exp(-(((Math.abs(u) - 0.3) / 0.17) ** 2)) - Math.exp(-((u / 0.18) ** 2)));
-    const lip = side * smoothstep(-0.0515 + bow, -0.0535 + bow, y) * smoothstep(-0.0712 + 0.0015 * u * u, -0.069 + 0.0015 * u * u, y);
-    tint(LIP, lip * 0.85);
-    tint(MOUTH, side * g2(0, y + 0.0604, 1, 0.0008) * 0.9);
+  const u = x / LIPW;
+  if (Math.abs(u) < 1.1) {
+    const ly = y - smile(u), side = smoothstep(1.06, 0.7, Math.abs(u)), q = Math.sqrt(Math.max(0, 1 - u * u)), bow = bowOf(u);
+    const up = -0.0604 + 0.0078 * q + bow, lo = -0.0604 - 0.0095 * q;         // губы сходятся к уголкам
+    tint(LIP, side * smoothstep(up + 0.0008, up - 0.0012, ly) * smoothstep(lo - 0.0012, lo + 0.0012, ly) * 0.72);
+    tint(MOUTH, smoothstep(1.08, 0.85, Math.abs(u)) * g2(0, ly + 0.0604, 1, 0.0007) * 0.72);
   }
   for (const s of [-1, 1]) {
     // брови: дуга над глазницей, гуще у переносицы
-    const bu = (s * x - 0.013) / 0.046;
-    if (bu > -0.05 && bu < 1.05) {
-      const by = 0.0215 + 0.0075 * Math.sin(Math.PI * Math.pow(Math.max(0, bu), 0.8)) - 0.002 * bu;
-      const th = 0.0026 * (1 - 0.55 * bu) + 0.0007;
-      const k = smoothstep(th, th * 0.55, Math.abs(y - by)) * smoothstep(-0.05, 0.08, bu) * smoothstep(1.05, 0.9, bu);
-      tint(BROW, k * 0.92);
+    const bu = (s * x - 0.0135) / 0.039;
+    if (bu > -0.08 && bu < 1.08) {
+      const by = 0.0232 + 0.0046 * Math.sin(Math.PI * Math.min(1, Math.max(0, bu) ** 0.9 * 0.82)) - 0.0022 * bu * bu;
+      const th = 0.0031 * (1 - 0.6 * bu) + 0.0006;
+      const hair = 0.72 + 0.5 * noise3(x * 900 + y * 500 * s, y * 420, 3);       // отдельные волоски
+      const k = smoothstep(th * 1.15, th * 0.35, Math.abs(y - by)) * smoothstep(-0.08, 0.16, bu) * smoothstep(1.08, 0.75, bu);
+      tint(BROW, Math.min(0.92, k * hair));
     }
-    tint(NOSTRIL, g2(x - s * 0.0064, y + 0.0368, 0.0029, 0.0016) * 1.4);           // ноздри
-    tint(BLUSH, 0.12 * g2(x - s * 0.045, y + 0.03, 0.018, 0.016));                  // щёки
-    tint(SHADE, 0.2 * g2(x - s * 0.031, y - 0.008, 0.017, 0.012));                  // тени у глаз
+    tint(NOSTRIL, g2(x - s * 0.0066, y + 0.0378, 0.0026, 0.0013) * 0.7);           // ноздри
+    tint(BLUSH, 0.3 * g2(x - s * 0.042, y + 0.028, 0.018, 0.015));                  // щёки
+    tint(SHADE, 0.14 * g2(x - s * 0.031, y - 0.008, 0.017, 0.012));                  // тени у глаз
   }
   return out;
 }
-const LIP = new THREE.Color('#b0645e'), MOUTH = new THREE.Color('#4a2222'), BROW = new THREE.Color('#3f2c21');
+const LIP = new THREE.Color('#b96a62'), MOUTH = new THREE.Color('#6d3530'), BROW = new THREE.Color('#33241b');
 const NOSTRIL = new THREE.Color('#2e1814'), BLUSH = new THREE.Color('#c47a66'), SHADE = new THREE.Color('#9c6450');
 
-// ---------- текстура радужки (u — по кругу, v — от зрачка к краю) ----------
-function irisTexture(base = [96, 66, 40]) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
+// ---------- глаз: миндалевидная выпуклая поверхность с рисунком ----------
+// t: −1 — внутренний уголок, +1 — наружный
+const EYE = { x: 0.0318, y: 0.0078, w: 0.0149 };
+const lidUp = (t) => 0.0056 * Math.pow(Math.max(0, 1 - Math.abs(t + 0.06 * (1 - t * t)) ** 2.3), 0.8) + 0.0011 * t;
+const lidLo = (t) => -0.0043 * Math.pow(Math.max(0, 1 - Math.abs(t - 0.1 * (1 - t * t)) ** 2.2), 0.85) + 0.0011 * t;
+function eyeTexture(s) {
+  const W = 1024, H = 512, k = W / 0.034; // пикселей на метр
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const img = g.createImageData(256, 64);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const stripes = Array.from({ length: 256 }, () => 0.75 + 0.5 * rnd());
-  for (let i = 0; i < 256; i++) stripes[i] = (stripes[i] + stripes[(i + 1) % 256] + stripes[(i + 255) % 256]) / 3;
-  for (let yy = 0; yy < 64; yy++) {
-    const r = yy / 63; // 0 — центр, 1 — край радужки
-    for (let xx = 0; xx < 256; xx++) {
-      let col;
-      if (r < 0.36) col = [12, 9, 8];                                            // зрачок
-      else {
-        const k = stripes[xx] * (0.85 + 0.3 * Math.sin(r * 30 + xx * 0.3) * 0.15);
-        const collar = 1 + 0.35 * Math.exp(-(((r - 0.48) / 0.06) ** 2));        // светлый «воротничок»
-        const limb = 1 - 0.75 * smoothstep(0.82, 1, r);                          // тёмный лимб
-        col = base.map((b) => Math.min(255, b * k * collar * limb));
-        if (r < 0.4) col = col.map((v) => v * smoothstep(0.36, 0.4, r));
-      }
-      const o = (yy * 256 + xx) * 4;
-      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
-    }
+  g.fillStyle = '#e9e3db'; g.fillRect(0, 0, W, H);
+  const at = (x, y) => [W / 2 + x * k, H / 2 - y * k]; // x в координатах модели относительно центра глаза
+  // розоватые уголки
+  for (const [x, a] of [[-s * 0.0148, 0.75], [s * 0.015, 0.4]]) {
+    const [px, py] = at(x, 0), q = g.createRadialGradient(px, py, 0, px, py, 0.0048 * k);
+    q.addColorStop(0, `rgba(205,120,108,${a})`); q.addColorStop(1, 'rgba(205,120,108,0)');
+    g.fillStyle = q; g.fillRect(0, 0, W, H);
   }
-  g.putImageData(img, 0, 0);
+  const [cx, cy] = at(-s * 0.0004, 0.0008), R = 0.0062 * k;
+  let q = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+  q.addColorStop(0, '#8a5a34'); q.addColorStop(0.5, '#7d4f2c'); q.addColorStop(0.82, '#5a361e'); q.addColorStop(1, '#2c1a10');
+  g.fillStyle = q; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  for (let i = 0; i < 150; i++) { // волокна радужки
+    const a = i / 150 * Math.PI * 2, r0 = R * (0.42 + 0.08 * Math.sin(i * 7.3)), r1 = R * (0.72 + 0.16 * Math.sin(i * 3.1));
+    g.strokeStyle = i % 2 ? 'rgba(196,140,86,0.35)' : 'rgba(50,28,14,0.3)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
+  }
+  g.fillStyle = '#0d0907'; g.beginPath(); g.arc(cx, cy, R * 0.43, 0, 7); g.fill();
+  // блики делают взгляд живым
+  g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(cx + R * 0.3, cy - R * 0.34, R * 0.16, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(cx - R * 0.32, cy + R * 0.4, R * 0.12, 0, 7); g.fill();
+  // тень от верхнего века
+  g.lineCap = 'round';
+  for (let j = 0; j < 14; j++) {
+    g.strokeStyle = 'rgba(70,45,38,0.06)'; g.lineWidth = 12 + j * 9; g.beginPath();
+    for (let i = 0; i <= 40; i++) { const t = -1 + i / 20, [px, py] = at(s * t * EYE.w, lidUp(t)); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.stroke();
+  }
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   return tex;
 }
+
+// ---------- причёска: короткие волосы по форме головы ----------
+// нижняя граница волос по углу от лица (0°) до затылка (180°)
+const hairline = interp([[0, 0.0665], [18, 0.067], [34, 0.07], [48, 0.06], [62, 0.034], [74, 0.004], [86, -0.004], [100, -0.004], [116, -0.03], [140, -0.05], [180, -0.056]]);
+function buildHair() {
+  const src = mergeIndexed(new THREE.IcosahedronGeometry(1, 72));
+  const p = src.attributes.position, v = new THREE.Vector3(), o = new THREE.Vector3(), n = p.count;
+  const m = new Float32Array(n), col = new Float32Array(n * 3), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(p, i).normalize(); headPoint(v, o);
+    const az = Math.abs(Math.atan2(o.x, o.z)) * 180 / Math.PI;
+    let k = (o.y - hairline(az) - 0.0022 * (noise3(az * 0.9, o.x * 60, 5) - 0.5)) / 0.02;  // 0 на границе, 1 — в 2 см от неё
+    const ear = Math.hypot((o.y + 0.004) / 0.037, (o.z + 0.017) / 0.021);
+    if (Math.abs(o.x) > 0.04) k = Math.min(k, (ear - 1) * 1.6);
+    m[i] = k;
+    const e = smoothstep(0, 1, k), top = smoothstep(0.03, 0.1, o.y);
+    // пряди зачёсаны от пробора слева направо и назад
+    const comb = o.x * 1.0 + 0.55 * o.z, along = o.z - 0.55 * o.x;
+    const str = noise3(along * 420 + o.y * 60, comb * 38, 2) * 0.65 + noise3(along * 950, comb * 60 + o.y * 200, 9) * 0.35;
+    let h = 0.0012 + e * (0.0042 + 0.0088 * top) + e * (0.0008 + 0.0022 * top) * (str - 0.5) * 2;
+    h += 0.005 * top * smoothstep(0.02, 0.07, o.z) * smoothstep(0, 0.6, k); // объём надо лбом
+    p.setXYZ(i, o.x + v.x * h, o.y + v.y * h, o.z + v.z * h);
+    c.set('#2f2018').lerp(HAIR_LIGHT, 0.75 * Math.max(0, str - 0.35)).multiplyScalar(0.75 + 0.35 * e);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  // граница срезается ровно по нулю, чтобы линия волос была гладкой, а не «зубчатой»
+  const pos = Array.from(p.array), cols = Array.from(col), idx = [], cut = new Map();
+  const edge = (a, b) => {
+    const key = a < b ? a * n + b : b * n + a;
+    let j = cut.get(key);
+    if (j === undefined) {
+      const t = m[a] / (m[a] - m[b]);
+      j = pos.length / 3; cut.set(key, j);
+      for (let q = 0; q < 3; q++) { pos.push(p.array[a * 3 + q] + (p.array[b * 3 + q] - p.array[a * 3 + q]) * t); cols.push(col[a * 3 + q]); }
+    }
+    return j;
+  };
+  const ix = src.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const t = [ix[i], ix[i + 1], ix[i + 2]], poly = [];
+    for (let q = 0; q < 3; q++) {
+      const a = t[q], b = t[(q + 1) % 3];
+      if (m[a] > 0) poly.push(a);
+      if ((m[a] > 0) !== (m[b] > 0)) poly.push(edge(a, b));
+    }
+    for (let q = 2; q < poly.length; q++) idx.push(poly[0], poly[q - 1], poly[q]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+const HAIR_LIGHT = new THREE.Color('#7a5639');
 
 // зеркальное преобразование геометрии (для левой/правой стороны)
 function mapGeo(geo, fn, flip) {
@@ -196,35 +261,53 @@ export function buildHead(skinColor) {
   const W = (x, y, z) => V(x, y, z).add(HC);
   P(merged, 'Голова и лицо', { kind: 'skinv', color: '#ffffff', pos: HC.clone(), anchor: true });
 
+  P(buildHair(), 'Волосы', { kind: 'hair', color: '#ffffff', pos: HC.clone() });
+
   // ---- глаза ----
-  const EY = 0.008, EX = 0.0315, ER = 0.0122;
-  const irisTex = irisTexture();
+  // лучи пускаем только в кожу вокруг глаз: вся голова слишком подробная
+  const near = (() => {
+    const q = merged.attributes.position, ix = merged.index.array, out = [];
+    const ok = (i) => q.getZ(i) > 0.03 && Math.abs(q.getX(i)) < 0.056 && q.getY(i) > -0.008 && q.getY(i) < 0.026;
+    for (let i = 0; i < ix.length; i += 3) if (ok(ix[i]) && ok(ix[i + 1]) && ok(ix[i + 2])) out.push(ix[i], ix[i + 1], ix[i + 2]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', q); g.setIndex(out);
+    return new THREE.Mesh(g, headMesh.material);
+  })();
+  const zAt = (x, y) => { ray.set(V(x, y, 0.3), V(0, 0, -1)); const h = ray.intersectObject(near)[0]; return h ? h.point.z : hitZ(x, y); };
   for (const s of [-1, 1]) {
-    const surf = hitZ(s * EX, EY);
-    const c = V(s * EX, EY, surf + 0.0026 - ER); // глазное яблоко чуть выступает из глазницы
-    const cw = c.clone().add(HC);
-    P(new THREE.SphereGeometry(ER, 32, 20), 'Глазное яблоко', { kind: 'eye', color: '#f2ede6', pos: cw });
-    // радужка и зрачок — сферическая «шапочка» с текстурой; взгляд немного сведён
-    const iris = new THREE.SphereGeometry(ER * 1.004, 48, 12, 0, Math.PI * 2, 0, 0.6);
-    P(iris, 'Радужка и зрачок', { kind: 'eye', color: '#ffffff', pos: cw, rot: [Math.PI / 2, -s * 0.06, 0], map: irisTex });
-    // роговица — прозрачный бугорок над радужкой
-    // веки: части сферы чуть больше глаза
-    const LR = ER * 1.07;
-    const up = new THREE.SphereGeometry(LR, 40, 14, Math.PI / 2 - 1.75, 3.5, 0, 1.18);
-    P(up, 'Верхнее веко', { pos: cw });
-    const lo = new THREE.SphereGeometry(LR, 40, 10, Math.PI / 2 - 1.6, 3.2, 2.05, 0.95);
-    P(lo, 'Нижнее веко', { pos: cw });
-    // края век (толщина ~2 мм) и складка верхнего века
-    const rim = (th, r0, rr, a0, a1) => {
-      const pts = [];
-      for (let i = 0; i <= 14; i++) {
-        const ph = Math.PI / 2 + a0 + (a1 - a0) * (i / 14);
-        pts.push(V(-Math.cos(ph) * Math.sin(th) * r0, Math.cos(th) * r0, Math.sin(ph) * Math.sin(th) * r0).add(cw));
+    const NU = 44, NV = 18, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= NU; i++) {
+      const t = -1 + 2 * i / NU, x = s * (EYE.x + t * EYE.w), a = lidLo(t), b = lidUp(t);
+      for (let j = 0; j <= NV; j++) {
+        const f = j / NV, dy = a + (b - a) * f, q = 2 * f - 1;
+        const bulge = 0.0046 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.55 * q * q);
+        pos.push(x, HC.y + EYE.y + dy, HC.z + zAt(x, EYE.y + dy) + 0.0005 + bulge);
+        uv.push(0.5 + s * t * EYE.w / 0.034, 0.5 + dy / 0.017);
       }
-      return varTube(pts, (t) => rr * (0.45 + 0.55 * Math.sin(Math.PI * t)), { tubular: 28, radial: 8 });
+    }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+      const a = i * (NV + 1) + j, b = a + NV + 1;
+      if (s > 0) idx.push(a, b, b + 1, a, b + 1, a + 1); else idx.push(a, b + 1, b, a, a + 1, b + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    // цвет в ключе материала: у левого и правого глаза разные текстуры
+    P(g, 'Глаз', { kind: 'eye', color: s > 0 ? '#ffffff' : '#fffffe', map: eyeTexture(s) });
+
+    // веки: валики кожи по краю глаза, ресничный край и складка
+    const rim = (fn, dy, dz, rr, t0 = -1.02, t1 = 1.02) => {
+      const pts = [];
+      for (let i = 0; i <= 20; i++) {
+        const t = t0 + (t1 - t0) * i / 20, tc = Math.max(-1, Math.min(1, t)), x = s * (EYE.x + t * EYE.w), y = EYE.y + fn(tc) + dy * Math.sqrt(Math.max(0, 1 - tc * tc));
+        pts.push(V(x, HC.y + y, HC.z + zAt(x, y) + dz * Math.sqrt(Math.max(0, 1 - tc * tc)) + 0.0006));
+      }
+      return varTube(pts, (t) => rr * (0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), { tubular: 48, radial: 10 });
     };
-    P(rim(1.18, LR, 0.0012, -1.2, 1.2), 'Верхнее веко (ресничный край)', { color: '#4a3024' });
-    P(rim(2.05, LR, 0.0011, -1.1, 1.1), 'Нижнее веко');
+    P(rim(lidUp, 0.0016, 0.002, 0.0026), 'Верхнее веко');
+    P(rim(lidLo, -0.0011, 0.0014, 0.0016), 'Нижнее веко');
+    P(rim(lidUp, 0.0001, 0.0036, 0.00085, -0.97, 1.06), 'Ресницы', { color: '#2a1b14' });
   }
 
   // ---- ушные раковины ----

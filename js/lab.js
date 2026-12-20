@@ -10,6 +10,8 @@ import { DISEASES } from './diseases.js';
 import { TRAININGS, STAGES, STAGE_K, STOP_SIGNS } from './training.js';
 import { JOBS } from './jobs.js';
 import { initGear } from './gear.js';
+import { EFFECTS } from './effects.js';
+import { initAir } from './air.js';
 
 export const LAB_NORM = { hr: [60, 90], rr: [12, 20] }; // взрослый в покое
 
@@ -243,6 +245,7 @@ export function initLab(ctx) {
   const atlas = $('#atlas');
   const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS, ...JOBS].map((s) => [s.id, s]));
   const LISTS = { injury: SCENARIOS, disease: DISEASES, training: TRAININGS, job: JOBS };
+  const air = initAir({ scene, structures });
   const gear = initGear({ scene, structures, body: ctx.body, state });
   const kindOf = (sc) => sc.kind || 'injury';
   const texZone = zoneTexture(), texWave = waveTexture();
@@ -251,7 +254,7 @@ export function initLab(ctx) {
   const zoneTag = $('#zoneTag');
   const sos = $('#sosBar');
 
-  const lab = { active: false, scenario: null, mode: 'stable', spots: [], tinted: new Set(), focused: new Set(), snap: null, collapsed: false, stage: 0, effort: false, part: null, inside: false, chat: [] };
+  const lab = { active: false, scenario: null, mode: 'stable', spots: [], tinted: new Set(), focused: new Set(), snap: null, collapsed: false, stage: 0, effort: false, part: null, inside: false, chat: [], guard: true };
 
   // поверхность кожи: луч снаружи к точке внутри тела
   const ray = new THREE.Raycaster();
@@ -317,7 +320,7 @@ export function initLab(ctx) {
   const gain = () => (isTraining() ? STAGE_K[lab.stage] : 0);
   function vitals() {
     const sc = lab.scenario;
-    if (isJob()) return lab.effort ? sc.hot : sc.calm;
+    if (isJob()) return !lab.effort ? sc.calm : lab.guard ? sc.hot : EFFECTS[sc.id].bare;
     if (!isTraining()) return sc.modes[lab.mode];
     const src = lab.effort ? sc.work : sc.rest, k = gain();
     const mix = ([a, b]) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
@@ -361,10 +364,11 @@ export function initLab(ctx) {
     restoreEmissive(lab.focused); restoreEmissive(lab.tinted);
     lab.scenario = sc;
     lab.part = null;
-    lab.focused = new Set(sc.focus.filter((id) => structures.has(id)));
+    if (sc.kind === 'job') { lab.effort = false; lab.guard = true; }
+    lab.focused = new Set((sc.kind === 'job' ? jobOrgans(sc) : sc.focus).filter((id) => structures.has(id)));
     lab.tinted = new Set(sc.tint ? ['skin'] : []);
     lab.chat = [];
-    gear.wear(isJob() ? sc.look : null);
+    dressUp();
     applyLook(sc);
     state.labelFilter = lab.focused;
     buildSpots(sc);
@@ -373,10 +377,66 @@ export function initLab(ctx) {
     render();
     panel.scrollTop = 0;
   }
+  // ---- последствия для органов ----
+  const jobOrgans = (sc) => EFFECTS[sc.id].organs.flatMap((o) => o[0]);
+  const LEVEL = ['#4ade80', '#fb923c', '#ef4444'], LEVEL_NAME = ['В порядке', 'Работает с трудом', 'Страдает'];
+  const levelOf = (o) => (!lab.effort ? 0 : lab.guard ? o[2] : o[4]);
+  const soot = new Map(); // структура → насколько осел налёт, 0…1
+  const sootC = new THREE.Color();
+  function setSoot(id, k, color) {
+    for (const m of structures.get(id).materials) if (m.userData.baseColor) m.color.copy(m.userData.baseColor).lerp(sootC.set(color), k);
+    if (k > 0) soot.set(id, { k, color }); else soot.delete(id);
+  }
+  function updateEffects(dt, t, beatPhase) {
+    const sc = lab.scenario, bare = isJob() && lab.effort && !lab.guard, want = new Map();
+    if (isJob()) for (const o of EFFECTS[sc.id].organs) {
+      const lv = levelOf(o);
+      if (bare && o[6]) for (const id of o[0]) want.set(id, o[6]);
+      const amt = [0.1, 0.22, 0.34][lv] + [0.05, 0.14, 0.24][lv] * beatPhase;
+      for (const id of o[0]) if (lab.focused.has(id)) paint(id, LEVEL[lv], bare && o[6] ? amt * 0.25 : id === 'skin' ? amt * 0.5 : amt);
+    }
+    // налёт копится постепенно, а в чистом воздухе на схеме сходит
+    for (const [id, color] of want) { const k = soot.get(id)?.k || 0; if (k < 0.92) setSoot(id, Math.min(0.92, k + dt * 0.3), color); }
+    for (const [id, s] of [...soot]) if (!want.has(id)) setSoot(id, Math.max(0, s.k - dt * 1.5), s.color);
+    const e = isJob() ? EFFECTS[sc.id] : null;
+    air.set(e && lab.effort && e.air ? e.air[lab.guard ? 0 : 1] : null, e && lab.effort && e.air ? e.air[1] : null);
+    air.update(dt, t, state.rr, lab.inside);
+  }
+  function dressUp() {
+    const sc = lab.scenario;
+    if (!isJob()) { gear.wear(null); return; }
+    const e = EFFECTS[sc.id], bare = lab.effort && !lab.guard;
+    gear.wear(sc.look, { mask: lab.effort && lab.guard ? e.mask : null, noHat: bare && e.bare.noHat });
+  }
+  function setMoment(effort, guard) {
+    Object.assign(lab, { effort, guard });
+    dressUp(); applyVitals(); render();
+  }
+  function pickOrgan(o) {
+    const sc = lab.scenario;
+    restoreEmissive(lab.focused);
+    lab.part = lab.part === o ? null : o;
+    lab.focused = new Set(lab.part ? o[0] : jobOrgans(sc));
+    state.labelFilter = lab.focused;
+    if (!lab.inside) { lab.inside = true; applyLook(sc); }
+    if (lab.part && !o[0].includes('skin')) {
+      flyToOrgans(o[0], 2.3, ['spine', 'kidneyR', 'trapezius'].includes(o[0][0]));
+    } else flyToScenario(sc);
+    render();
+  }
   // «Работа»: снаружи — человек в форме, внутри — органы, которым труднее всего
   function applyLook(sc) {
+    state.labHide.clear();
     if (isJob() && !lab.inside) ctx.applyLayers(['skin'], 1, 1);
-    else ctx.applyLayers(sc.layers, sc.skin ?? (isJob() ? 0.14 : 1), sc.muscle ?? 1);
+    else if (isJob()) {
+      // слои подбираются так, чтобы были видны все органы из списка последствий
+      const ids = jobOrgans(sc), on = new Set(['skin', ...sc.layers]);
+      if (EFFECTS[sc.id].air) on.add('respiratory');
+      for (const id of ids) { const sy = structures.get(id).systems; if (!sy.some((q) => on.has(q))) on.add(sy[0]); }
+      if (ids.includes('brain') && !ids.includes('skull')) state.labHide.add('skull');
+      ctx.applyLayers([...on], 0.14, ids.some((id) => !isMuscle(id)) ? 0.35 : 1);
+    }
+    else ctx.applyLayers(sc.layers, sc.skin ?? 1, sc.muscle ?? 1);
   }
   // кость из списка: подсветить только её и подлететь
   function pickPart(p) {
@@ -402,7 +462,15 @@ export function initLab(ctx) {
     if (sheet()) t.y -= d * 0.17;
     ctx.flyTo(t.clone().addScaledVector(new THREE.Vector3(...dir).normalize(), d), t);
   }
+  // камера так, чтобы в кадр вошли все перечисленные органы
+  function flyToOrgans(ids, k, back) {
+    const box = new THREE.Box3();
+    for (const id of ids) box.union(structures.get(id).box);
+    const c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3());
+    flyToView({ target: c.toArray(), dir: back ? [0.5, 0.1, -1] : [0.4, 0.08, 1], dist: Math.min(3.45, Math.max(0.85, Math.max(z.x * 1.2, z.y) * k + (k < 2 ? (sheet() ? 1.1 : 0.5) : 0))) });
+  }
   function flyToScenario(sc) {
+    if (isJob() && lab.inside) { flyToOrgans(jobOrgans(sc).filter((id) => !['skin', 'aorta', 'legVeins', 'armVeins', 'armNerves', 'sciatic'].includes(id)), 1.55); return; }
     if (isJob()) { flyToView({ target: [0, 0.97, 0], dir: [0.42, 0.06, 1], dist: 3.45 }); return; }
     if (sc.view) { flyToView(sc.view); return; }
     if (!sc.cam || !lab.spots.length) { ctx.resetView(); return; }
@@ -449,20 +517,25 @@ export function initLab(ctx) {
   }
   // панель раздела «Работа»: форма/внутри, обычный день/тяжёлый момент, вопросы
   function jobBody(sc, v) {
-    const asked = lab.chat;
+    const asked = lab.chat, e = EFFECTS[sc.id], bare = lab.effort && !lab.guard;
     return `
         <div class="seg" role="radiogroup" aria-label="Что показать">
           <button role="radio" aria-checked="${!lab.inside}" class="${lab.inside ? '' : 'on view'}" data-inside="0"><i></i>В форме</button>
           <button role="radio" aria-checked="${lab.inside}" class="${lab.inside ? 'on view' : ''}" data-inside="1"><i></i>Внутри тела</button>
         </div>
         <p class="lab-lead">${esc(sc.lead)}</p>
-        <div class="seg" role="radiogroup" aria-label="Момент работы">
-          <button role="radio" aria-checked="${!lab.effort}" class="${lab.effort ? '' : 'on ok'}" data-effort="0"><i></i>${esc(sc.calm.name)}</button>
-          <button role="radio" aria-checked="${lab.effort}" class="${lab.effort ? 'on work' : ''}" data-effort="1"><i></i>${esc(sc.hot.name)}</button>
+        <div class="seg moments" role="radiogroup" aria-label="Момент работы">
+          ${[[0, 1, sc.calm.name, 'ok'], [1, 1, e.safe, 'work'], [1, 0, e.bare.name, 'bad']].map(([f, g, n, c]) => { const on = lab.effort === !!f && (!f || lab.guard === !!g); return `<button role="radio" aria-checked="${on}" class="${on ? 'on ' + c : ''}" data-moment="${f}${g}"><i></i>${esc(n)}</button>`; }).join('')}
         </div>
-        <div class="stage-note" style="--c:${sc.color}">${esc(v.text)}</div>
+        ${bare && e.bare.urgent ? '<div class="call-box"><b>☎ Нужна срочная помощь: 112</b><span>Пожарные — 101, скорая — 103. Даже если потом стало легче, человека должен осмотреть врач.</span></div>' : ''}
+        <div class="stage-note" style="--c:${bare ? '#ef4444' : sc.color}">${esc(v.text)}</div>
         <div style="height:10px"></div>
-        ${vitalsHtml(v, lab.effort ? '#fb923c' : '#4ade80')}
+        ${vitalsHtml(v, bare ? '#ef4444' : lab.effort ? '#fb923c' : '#4ade80')}
+        <div class="info-sec"><h5>Что сейчас с органами</h5>
+          <div class="organs">${e.organs.map((o, i) => { const l = levelOf(o); return `<button class="${lab.part === o ? 'on' : ''}" aria-pressed="${lab.part === o}" data-organ="${i}" style="--c:${LEVEL[l]}"><span><b>${esc(o[1])}</b><em>${LEVEL_NAME[l]}</em></span>${lab.effort ? `<small>${esc(lab.guard ? o[3] : o[5])}</small>` : ''}</button>`; }).join('')}</div>
+          <p class="skill-key">${lab.effort ? 'Нажмите на орган, чтобы увидеть его на модели.' : 'Сейчас всё спокойно. Выберите выше тяжёлый момент и сравните: с защитой и без неё.'}</p>
+        </div>
+        ${bare ? `<div class="info-sec"><h5>Что будет дальше</h5><dl class="course">${e.steps.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>` : ''}
         <div class="info-sec"><h5>Задайте вопрос ${esc(sc.who)}</h5>
           <div class="chat" aria-live="polite">
             <p class="msg him"><b>${esc(sc.name)}</b>Здравствуйте! Спрашивайте, что интересно.</p>
@@ -559,7 +632,9 @@ export function initLab(ctx) {
     panel.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
     panel.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setTraining({ stage: +b.dataset.stage })));
     panel.querySelectorAll('[data-effort]').forEach((b) => (b.onclick = () => setTraining({ effort: b.dataset.effort === '1' })));
-    panel.querySelectorAll('[data-inside]').forEach((b) => (b.onclick = () => { lab.inside = b.dataset.inside === '1'; applyLook(sc); render(); }));
+    panel.querySelectorAll('[data-moment]').forEach((b) => (b.onclick = () => setMoment(b.dataset.moment[0] === '1', b.dataset.moment[1] === '1')));
+    panel.querySelectorAll('[data-organ]').forEach((b) => (b.onclick = () => pickOrgan(EFFECTS[sc.id].organs[+b.dataset.organ])));
+    panel.querySelectorAll('[data-inside]').forEach((b) => (b.onclick = () => { lab.inside = b.dataset.inside === '1'; applyLook(sc); flyToScenario(sc); render(); }));
     panel.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => {
       const top = panel.scrollTop;
       lab.chat.push(+b.dataset.ask);
@@ -589,8 +664,10 @@ export function initLab(ctx) {
     restoreEmissive(lab.focused); restoreEmissive(lab.tinted);
     for (const id of [...grown.keys()]) setGrowth(id, 0);
     rest.clear();
-    gear.wear(null);
+    gear.wear(null); air.set(null, null);
+    for (const [id, q] of [...soot]) setSoot(id, 0, q.color);
     state.heartK = state.breathK = 1;
+    state.labHide.clear();
     clearSpots();
     group.visible = false;
     state.labelFilter = null;
@@ -607,7 +684,7 @@ export function initLab(ctx) {
     if (!lab.active || !lab.scenario) return;
     const sc = lab.scenario, urgent = lab.mode === 'urgent';
     updateGrowth(dt);
-    gear.update();
+    gear.update(lab.inside); // внутри тела снаряжение не заслоняет органы
     const speed = urgent ? 1.9 : 1;
     const scale = urgent ? 1.35 : 1;
     let best = null;
@@ -625,7 +702,8 @@ export function initLab(ctx) {
     // органы в фокусе пульсируют в такт сердцу модели
     const hot = urgent || lab.effort && (isTraining() || isJob());
     const amt = (hot ? 0.32 : 0.2) + (hot ? 0.22 : 0.14) * beatPhase;
-    for (const id of lab.focused) paint(id, sc.glow || sc.color, amt);
+    if (!isJob()) for (const id of lab.focused) paint(id, sc.glow || sc.color, amt);
+    updateEffects(dt, t, beatPhase);
     if (sc.tint) paint('skin', sc.tint, (urgent ? 0.22 : 0.12) + 0.06 * Math.sin(t * 2 * speed));
 
     // подпись зоны

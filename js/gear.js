@@ -10,6 +10,8 @@ const PAD = 0.011;
 
 export function initGear({ scene, structures, body, state }) {
   let kit = null, look = null, head = null;
+  const bare = structures.get('skin').meshes.filter((m) => m.userData.part !== 'Волосы');
+  const hairMat = structures.get('skin').meshes.find((m) => m.userData.part === 'Волосы').material;
   const group = new THREE.Group(); group.name = 'gear'; scene.add(group);
   const hats = new THREE.Group(); group.add(hats);
   const u = {};
@@ -80,7 +82,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   function measure() {
     let hw = 0, z0 = 9, z1 = -9, top = 0;
     const v = new THREE.Vector3();
-    for (const m of structures.get('skin').meshes) {
+    for (const m of bare) {
       const p = m.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
@@ -91,7 +93,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     return { hw, hd: (z1 - z0) / 2, cz: (z0 + z1) / 2, top };
   }
   const ray = new THREE.Raycaster();
-  function surf(x, y, dir = 1, list = structures.get('skin').meshes) {
+  function surf(x, y, dir = 1, list = bare) {
     ray.set(new THREE.Vector3(x, y, dir), new THREE.Vector3(0, 0, -dir)); ray.far = 1;
     const h = ray.intersectObjects(list, false)[0];
     return h ? h.point.z : 0.08 * dir;
@@ -151,7 +153,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     },
     phones() {
       const d = std('#1f2430'), a = std('#8b5cf6'), r = head.hw + 0.016;
-      const band = put(new THREE.TorusGeometry(1, 0.06, 10, 40, Math.PI), d, 0, 1.65, head.cz - 0.005); band.scale.set(r, head.top - 1.65 + 0.012, 0.12);
+      const band = put(new THREE.TorusGeometry(1, 0.06, 10, 40, Math.PI), d, 0, 1.65, head.cz - 0.005); band.scale.set(r, head.top - 1.65 + 0.022, 0.12);
       for (const s of [-1, 1]) {
         put(new THREE.CylinderGeometry(0.03, 0.034, 0.022, 28), d, s * r, 1.645, head.cz - 0.005).rotation.z = Math.PI / 2;
         put(new THREE.CylinderGeometry(0.022, 0.022, 0.004, 24), a, s * (r + 0.013), 1.645, head.cz - 0.005).rotation.z = Math.PI / 2;
@@ -190,6 +192,23 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     const t = put(new THREE.TorusGeometry(1, 0.035, 8, 60), std('#c9c9c4', { roughness: 0.9 }), 0, 0.985, 0.0);
     t.rotation.x = Math.PI / 2; t.scale.set(0.165, surf(0, 0.985) + PAD + 0.006, 0.12); t.userData.cloth = true;
   }
+  // маски: полная с баллоном, респиратор, медицинская
+  function mask(type) {
+    const tip = surf(0, 1.613);
+    if (type === 'full') {
+      const glass = new THREE.MeshPhysicalMaterial({ color: '#bfe3ff', transparent: true, opacity: 0.22, roughness: 0.05, clearcoat: 1, depthWrite: false });
+      const s = put(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 1.63, tip - 0.036); s.rotation.x = Math.PI / 2; s.scale.set(0.064, 0.062, 0.07); s.renderOrder = 20;
+      const r = put(new THREE.TorusGeometry(1, 0.085, 12, 48), std('#15171c', { roughness: 0.8 }), 0, 1.63, tip - 0.036); r.scale.set(0.064, 0.07, 0.17);
+      const v = put(new THREE.CylinderGeometry(0.02, 0.023, 0.026, 28), std('#23262d'), 0, 1.585, tip + 0.012); v.rotation.x = Math.PI / 2;
+      hose([[0, 1.578, tip + 0.02], [0.05, 1.52, tip + 0.03], [0.1, 1.43, 0.1], [0.1, 1.36, surf(0.1, 1.36) + 0.022]], 0.008, '#15171c');
+      hose([[-0.064, 1.63, tip - 0.04], [-(head.hw + 0.012), 1.637, 0.035], [-(head.hw + 0.012), 1.64, head.cz], [0, 1.645, head.cz - head.hd - 0.014], [head.hw + 0.012, 1.64, head.cz], [head.hw + 0.012, 1.637, 0.035], [0.064, 1.63, tip - 0.04]], 0.004, '#15171c');
+    } else {
+      const half = type === 'half', m = std(half ? '#e5e7eb' : '#9fd3ee', { roughness: 0.9 });
+      const s = put(new THREE.SphereGeometry(1, 36, 20, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 1.596, tip - 0.034); s.rotation.x = Math.PI / 2; s.scale.set(half ? 0.038 : 0.046, half ? 0.054 : 0.05, 0.034);
+      if (half) for (const q of [-1, 1]) { const f = put(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 28), std('#d9488b'), q * 0.032, 1.585, tip + 0.002); f.rotation.x = Math.PI / 2; f.rotation.z = -q * 0.6; }
+      for (const q of [-1, 1]) hose([[q * 0.034, 1.602, tip - 0.032], [q * 0.066, 1.625, 0.04], [q * (head.hw + 0.004), 1.645, head.cz]], 0.0016, half ? '#6b7280' : '#f1f5f9');
+    }
+  }
   function glasses() {
     const fr = std('#20242c', { roughness: 0.3 });
     const z = Math.max(surf(0.034, 1.655), surf(0.05, 1.655), surf(0.018, 1.655)) + 0.007;
@@ -218,30 +237,35 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   function clearHats() {
     for (const m of [...hats.children]) { hats.remove(m); m.geometry.dispose(); m.material.dispose(); }
   }
-  function wear(l) {
-    if (l === look) return;
-    look = l;
+  let worn = '';
+  function wear(l, o = {}) {
+    const key = `${o.mask || ''}|${!!o.noHat}`;
+    if (l === look && key === worn) return;
+    look = l; worn = key;
     clearHats();
     group.visible = !!l;
     for (const m of own) m.visible = !l;
     shoeM.color.copy(shoe0);
+    hairMat.userData.hatY.value = l && !o.noHat && !['none', 'phones', 'space'].includes(l.hat) ? Y0 + 0.012 : 9;
     if (!l) return;
     if (!kit) { kit = buildUniform(); head = measure(); }
     u.uTop.value.set(l.top); u.uBottom.value.set(l.bottom);
     u.uStripe.value.set(l.stripe || '#fff'); u.uVest.value.set(l.vest || '#000'); u.uApron.value.set(l.apron || '#fff'); u.uTie.value.set(l.tie || '#000');
     u.uOn.value.set(l.stripe ? 1 : 0, l.vest ? 1 : 0, l.apron ? 1 : 0, l.tie ? 1 : 0);
     shoeM.color.set(l.shoes);
-    HATS[l.hat](l);
+    if (!o.noHat) HATS[l.hat](l);
+    if (o.mask) mask(o.mask);
     const gl = l.gloves ? new THREE.Color(l.gloves) : { r: -1, g: 0, b: 0 };
     u.uGlove.value.set(gl.r, gl.g, gl.b);
     if (l.apron) apron(l.apron);
     if (l.tank) tank(l.tank);
     if (l.glasses) glasses();
     if (l.stetho) stetho();
-    if (l.lamp) lamp();
+    if (l.lamp && !o.noHat) lamp();
   }
   // форма исчезает вместе с обычной одеждой, когда открыты внутренние слои
-  function update() {
+  function update(inside) {
+    group.visible = !!look && !inside;
     if (!look) return;
     const op = state.clothFade > 0.07 ? state.clothFade : 0;
     for (const m of kit.meshes) m.visible = op > 0;
