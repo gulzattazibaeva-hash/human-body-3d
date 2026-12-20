@@ -13,6 +13,7 @@ import {
 } from './geometry.js';
 import { DATA } from './data.js';
 import { buildHead } from './face.js';
+import { fitInside } from './fit.js';
 
 const COL = {
   skin: '#c98d6c', muscle: '#a8352f', tendon: '#e3d9c6', bone: '#e6dbc0', cartilage: '#c3d3dc',
@@ -64,6 +65,12 @@ export function buildBody() {
         break;
       case 'organ':
         m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.25, side: o.side ?? THREE.FrontSide });
+        // мягкое свечение по краям, чтобы органы читались на тёмном фоне и отделялись друг от друга
+        m.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6));`);
+        };
+        m.customProgramCacheKey = () => 'organ-rim';
         break;
       case 'artery':
       case 'vein':
@@ -350,14 +357,14 @@ export function buildBody() {
     add('ribs', mergeParts(ribs), 'bone', COL.bone, { part: 'Рёбра (12 пар)', anchor: true });
     add('ribs', mergeParts(carts), 'bone', COL.cartilage, { part: 'Рёберные хрящи' });
     // грудина
-    add('sternum', blob(0.022, 0.024, 0.0065), 'bone', COL.bone, { pos: V(0, 1.395, 0.083), part: 'Рукоятка грудины' });
+    add('sternum', blob(0.022, 0.024, 0.0065), 'bone', COL.bone, { pos: V(0, 1.392, 0.074), part: 'Рукоятка грудины' });
     add('sternum', varTube([[0, 1.372, 0.0855], [0, 1.29, 0.086], [0, 1.215, 0.082]], (t) => [0.0055, 0.0135 + 0.002 * Math.sin(PI * t)], { ref: V(0, 0, 1), tubular: 20, radial: 12 }), 'bone', COL.bone, { part: 'Тело грудины', anchor: true });
     add('sternum', varTube([[0, 1.215, 0.081], [0, 1.188, 0.077]], (t) => [0.003, 0.008 * (1 - 0.7 * t)], { ref: V(0, 0, 1), tubular: 8, radial: 10 }), 'bone', COL.cartilage, { part: 'Мечевидный отросток' });
   }
 
   // ---- плечевой пояс ----
   for (const s of SIDES) {
-    add('clavicles', varTube([[s * 0.018, 1.425, 0.082], [s * 0.06, 1.44, 0.08], [s * 0.1, 1.448, 0.06], [s * 0.14, 1.452, 0.02], [s * 0.165, 1.455, -0.008]], (t) => 0.0068 + 0.0015 * Math.abs(t - 0.5) * 2, { tubular: 36, radial: 10 }), 'bone', COL.bone, { part: s < 0 ? 'Правая ключица' : 'Левая ключица', anchor: s < 0 });
+    add('clavicles', varTube([[s * 0.018, 1.418, 0.062], [s * 0.05, 1.426, 0.058], [s * 0.09, 1.428, 0.042], [s * 0.13, 1.43, 0.012], [s * 0.16, 1.436, -0.012]], (t) => 0.0068 + 0.0015 * Math.abs(t - 0.5) * 2, { tubular: 36, radial: 10 }), 'bone', COL.bone, { part: s < 0 ? 'Правая ключица' : 'Левая ключица', anchor: s < 0 });
     // лопатка
     const A = V(s * 0.15, 1.385, 0), B = V(s * 0.065, 1.415, 0), C = V(s * 0.082, 1.225, 0);
     const scap = pillow((u, v, h) => {
@@ -498,7 +505,7 @@ export function buildBody() {
     add('gastrocnemius', MT([[s * 0.075, 0.47, -0.03], [s * 0.075, 0.38, -0.035], [s * 0.08, 0.25, -0.028]], spindle(0.021, 0.42, 0.005)), 'muscle', '#a8352f', { part: `Медиальная головка (${side})`, anchor: s < 0 });
     add('gastrocnemius', MT([[s * 0.103, 0.47, -0.03], [s * 0.102, 0.39, -0.034], [s * 0.095, 0.27, -0.028]], spindle(0.019, 0.42, 0.005)), 'muscle', '#a1302c', { part: `Латеральная головка (${side})` });
     add('gastrocnemius', MT([[s * 0.088, 0.26, -0.03], [s * 0.086, 0.15, -0.033], [s * 0.086, 0.06, -0.05]], 0.005, { tubular: 16, radial: 8 }), 'organ', COL.tendon, { part: 'Ахиллово (пяточное) сухожилие' });
-    add('tibialisAnterior', MT([[s * 0.1, 0.46, 0.022], [s * 0.098, 0.3, 0.022], [s * 0.085, 0.13, 0.025], [s * 0.078, 0.07, 0.04]], interp([[0, 0.008], [0.15, 0.015], [0.5, 0.011], [0.75, 0.004], [1, 0.003]])), 'muscle', '#ab3832', { part: `Передняя большеберцовая (${side})`, anchor: s < 0 });
+    add('tibialisAnterior', MT([[s * 0.1, 0.46, 0.022], [s * 0.098, 0.3, 0.018], [s * 0.086, 0.13, 0.01], [s * 0.084, 0.07, 0.016]], interp([[0, 0.008], [0.15, 0.015], [0.5, 0.011], [0.75, 0.004], [1, 0.003]])), 'muscle', '#ab3832', { part: `Передняя большеберцовая (${side})`, anchor: s < 0 });
     add('sternocleidomastoid', MT([[s * 0.052, 1.585, -0.02], [s * 0.034, 1.52, 0.008], [s * 0.018, 1.45, 0.034]], interp([[0, 0.006], [0.4, 0.0085], [1, 0.005]])), 'muscle', '#a9382f', { part: `Грудино‑ключично‑сосцевидная (${side})`, anchor: s < 0 });
   }
   {
@@ -527,28 +534,28 @@ export function buildBody() {
     const brainGroup = new THREE.Group();
     root.add(brainGroup);
     for (const s of SIDES) {
-      const g = blob(0.034, 0.052, 0.078, (v, p) => {
-        if (v.x * -s > 0) p.x *= 0.35;
+      const g = blob(0.049, 0.052, 0.078, (v, p) => {
+        if (v.x * -s > 0) p.x *= 0.34;
         if (v.y < -0.3) p.y = -0.3 * 0.052 + (p.y + 0.3 * 0.052) * 0.55;
         if (v.y < 0.1 && v.z > -0.3 && v.z < 0.5 && v.x * s > 0) p.x *= 1.08; // височная доля
         const n = fbm(p.x * 160 + 3, p.y * 160, p.z * 160, 2);
         const ridge = 1 - Math.abs(2 * n - 1);
         p.addScaledVector(v, ridge * 0.0032);
       }, 6);
-      paintNoise(g, '#e6b5ad', { amp: 0.06, extra: (c, x, y, z) => { const n = fbm(x * 160 + 3, y * 160, z * 160, 2); const r = 1 - Math.abs(2 * n - 1); c.multiplyScalar(0.72 + 0.32 * r); } });
-      add('brain', g, 'organ', '#e6b5ad', { pos: V(s * 0.034, 1.672, -0.008), part: s < 0 ? 'Правое полушарие большого мозга' : 'Левое полушарие большого мозга', anchor: s < 0, parent: brainGroup });
+      paintNoise(g, '#f2b0aa', { amp: 0.06, extra: (c, x, y, z) => { const n = fbm(x * 160 + 3, y * 160, z * 160, 2); const r = 1 - Math.abs(2 * n - 1); c.multiplyScalar(0.5 + 0.6 * r); } });
+      add('brain', g, 'organ', '#f2b0aa', { pos: V(s * 0.0185, 1.672, -0.008), part: s < 0 ? 'Правое полушарие большого мозга' : 'Левое полушарие большого мозга', anchor: s < 0, parent: brainGroup });
     }
     const cb = blob(0.046, 0.022, 0.03);
-    paintNoise(cb, '#d9a29b', { amp: 0.05, extra: (c, x, y) => c.multiplyScalar(0.8 + 0.2 * Math.abs(Math.sin(y * 900))) });
-    add('brain', cb, 'organ', '#d9a29b', { pos: V(0, 1.618, -0.058), part: 'Мозжечок', parent: brainGroup });
+    paintNoise(cb, '#d98f96', { amp: 0.05, extra: (c, x, y) => c.multiplyScalar(0.8 + 0.2 * Math.abs(Math.sin(y * 900))) });
+    add('brain', cb, 'organ', '#d98f96', { pos: V(0, 1.618, -0.058), part: 'Мозжечок', parent: brainGroup });
     add('brain', varTube([[0, 1.64, -0.02], [0, 1.605, -0.03], [0, 1.575, -0.042]], (t) => 0.0115 - 0.004 * t, { tubular: 12, radial: 12 }), 'organ', '#dcb0a0', { part: 'Ствол мозга (средний мозг, мост, продолговатый мозг)', parent: brainGroup });
   }
   // ---- щитовидная железа ----
-  for (const s of SIDES) add('thyroid', blob(0.008, 0.019, 0.009), 'organ', '#b0473f', { pos: V(s * 0.016, 1.465, 0.026), rot: [0, 0, s * 0.15], part: s < 0 ? 'Правая доля' : 'Левая доля', anchor: s < 0 });
-  add('thyroid', varTube([[-0.012, 1.455, 0.03], [0, 1.453, 0.033], [0.012, 1.455, 0.03]], 0.005, { tubular: 10, radial: 8 }), 'organ', '#b0473f', { part: 'Перешеек' });
+  for (const s of SIDES) add('thyroid', blob(0.008, 0.019, 0.009), 'organ', '#d1495b', { pos: V(s * 0.016, 1.465, 0.026), rot: [0, 0, s * 0.15], part: s < 0 ? 'Правая доля' : 'Левая доля', anchor: s < 0 });
+  add('thyroid', varTube([[-0.012, 1.455, 0.03], [0, 1.453, 0.033], [0.012, 1.455, 0.03]], 0.005, { tubular: 10, radial: 8 }), 'organ', '#d1495b', { part: 'Перешеек' });
   // ---- трахея и бронхи ----
-  add('trachea', varTube([[0, 1.535, 0.022], [0, 1.46, 0.02], [0, 1.37, 0.01], [0, 1.295, -0.002]], (t) => 0.0085 * (1 + 0.09 * Math.max(0, Math.cos(t * PI * 2 * 18))), { tubular: 160, radial: 16 }), 'organ', '#e6cfc0', { part: 'Трахея (хрящевые полукольца)', anchor: true });
-  add('trachea', blob(0.016, 0.014, 0.014), 'organ', '#e0c4b4', { pos: V(0, 1.535, 0.024), part: 'Гортань (начало дыхательных путей)' });
+  add('trachea', varTube([[0, 1.535, 0.022], [0, 1.46, 0.02], [0, 1.37, 0.01], [0, 1.295, -0.002]], (t) => 0.0085 * (1 + 0.09 * Math.max(0, Math.cos(t * PI * 2 * 18))), { tubular: 160, radial: 16 }), 'organ', '#bfe0ea', { part: 'Трахея (хрящевые полукольца)', anchor: true });
+  add('trachea', blob(0.016, 0.014, 0.014), 'organ', '#a9d3e0', { pos: V(0, 1.535, 0.024), part: 'Гортань (начало дыхательных путей)' });
   const lungDefs = [
     { id: 'lungR', s: -1, c: V(-0.066, 1.28, -0.008), r: [0.06, 0.135, 0.076] },
     { id: 'lungL', s: 1, c: V(0.07, 1.272, -0.008), r: [0.055, 0.13, 0.074] },
@@ -571,7 +578,7 @@ export function buildBody() {
     }
     branch(trBottom, V(-0.85, -0.5, -0.1).normalize(), 0.03, 0.0065, 0);
     branch(trBottom, V(0.9, -0.35, -0.1).normalize(), 0.038, 0.0058, 0);
-    add('bronchi', mergeParts(br), 'organ', '#e2c3b5', { part: 'Главные, долевые и сегментарные бронхи', anchor: true });
+    add('bronchi', mergeParts(br), 'organ', '#bfe0ea', { part: 'Главные, долевые и сегментарные бронхи', anchor: true });
   }
   // ---- лёгкие ----
   anim.lungs = [];
@@ -593,7 +600,7 @@ export function buildBody() {
       if (v.y < 0) p.y += 0.35 * L.r[1] * (1 - (v.x * v.x + v.z * v.z)) * smoothstep(0, -1, v.y); // вогнутое основание
       if (s > 0 && v.x < 0 && v.z > 0 && v.y < 0.25) p.x *= 0.62 + 0.38 * smoothstep(0.7, 0.2, v.z); // сердечная вырезка
     });
-    paintNoise(geo, '#e3a0a0', {
+    paintNoise(geo, '#f08a94', {
       amp: 0.14, freq: 120,
       extra: (c, x, y, z) => {
         const nx = x / L.r[0], ny = y / L.r[1], nz = z / L.r[2];
@@ -603,7 +610,7 @@ export function buildBody() {
         c.multiplyScalar(dark);
       },
     });
-    add(L.id, geo, 'organ', '#e3a0a0', { parent: g, opacity: 0.86, part: s < 0 ? 'Правое лёгкое: верхняя, средняя и нижняя доли' : 'Левое лёгкое: верхняя и нижняя доли', anchor: true });
+    add(L.id, geo, 'organ', '#f08a94', { parent: g, opacity: 0.86, part: s < 0 ? 'Правое лёгкое: верхняя, средняя и нижняя доли' : 'Левое лёгкое: верхняя и нижняя доли', anchor: true });
   }
   // ---- сердце ----
   {
@@ -618,8 +625,8 @@ export function buildBody() {
       const f = 0.55 + 0.45 * smoothstep(-1, 0.4, v.y);
       p.x *= f; p.z *= f;
     });
-    paintNoise(vent, '#a3302f', { amp: 0.12, extra: (c, x, y, z) => { if (Math.abs(x - 0.004) < 0.0035 && z > 0) c.multiplyScalar(0.7); } });
-    add('heart', vent, 'organ', '#a3302f', { parent: inner, part: 'Желудочки сердца (правый и левый)', anchor: true });
+    paintNoise(vent, '#c4242e', { amp: 0.12, extra: (c, x, y, z) => { if (Math.abs(x - 0.004) < 0.0035 && z > 0) c.multiplyScalar(0.7); } });
+    add('heart', vent, 'organ', '#c4242e', { parent: inner, part: 'Желудочки сердца (правый и левый)', anchor: true });
     add('heart', blob(0.024, 0.024, 0.022), 'organ', '#8e2a33', { parent: inner, pos: V(-0.028, 0.035, 0.004), part: 'Правое предсердие' });
     add('heart', blob(0.022, 0.02, 0.022), 'organ', '#93303a', { parent: inner, pos: V(0.016, 0.042, -0.02), part: 'Левое предсердие' });
     add('heart', blob(0.011, 0.007, 0.012), 'organ', '#8e2a33', { parent: inner, pos: V(-0.03, 0.05, 0.02), part: 'Ушко правого предсердия' });
@@ -627,8 +634,8 @@ export function buildBody() {
     add('heart', varTube([[-0.03, 0.022, 0.01], [-0.026, 0.0, 0.022], [-0.01, -0.02, 0.027]], 0.0018, { tubular: 12, radial: 6 }), 'artery', '#c8202a', { parent: inner, part: 'Правая коронарная артерия' });
   }
   // ---- пищевод, желудок ----
-  add('esophagus', varTube([[0, 1.53, 0.008], [0, 1.45, -0.002], [0.003, 1.35, -0.02], [0.008, 1.25, -0.035], [0.015, 1.16, -0.026], [0.026, 1.095, -0.006]], 0.0065, { tubular: 60, radial: 12 }), 'organ', '#c8766a', { part: 'Пищевод', anchor: true });
-  add('stomach', varTube([[0.025, 1.095, -0.005], [0.055, 1.115, -0.005], [0.085, 1.09, 0.01], [0.09, 1.04, 0.035], [0.065, 1.0, 0.052], [0.025, 0.985, 0.056], [-0.005, 0.995, 0.052], [-0.025, 1.012, 0.04]], interp([[0, 0.012], [0.12, 0.03], [0.35, 0.036], [0.6, 0.032], [0.8, 0.021], [1, 0.0105]]), { tubular: 70, radial: 24 }), 'organ', '#d98c7c', { part: 'Желудок: кардия, дно, тело, привратник', anchor: true });
+  add('esophagus', varTube([[0, 1.53, 0.008], [0, 1.45, -0.002], [0.003, 1.35, -0.02], [0.008, 1.25, -0.035], [0.015, 1.16, -0.026], [0.026, 1.095, -0.006]], 0.0065, { tubular: 60, radial: 12 }), 'organ', '#d4694f', { part: 'Пищевод', anchor: true });
+  add('stomach', varTube([[0.025, 1.095, -0.005], [0.055, 1.115, -0.005], [0.085, 1.09, 0.01], [0.09, 1.04, 0.035], [0.065, 1.0, 0.052], [0.025, 0.985, 0.056], [-0.005, 0.995, 0.052], [-0.025, 1.012, 0.04]], interp([[0, 0.012], [0.12, 0.03], [0.35, 0.036], [0.6, 0.032], [0.8, 0.021], [1, 0.0105]]), { tubular: 70, radial: 24 }), 'organ', '#ee8f6a', { part: 'Желудок: кардия, дно, тело, привратник', anchor: true });
   // ---- печень и желчный пузырь ----
   {
     // клиновидная форма: массивная правая доля, тонкая левая доля, уходящая за среднюю линию;
@@ -641,17 +648,17 @@ export function buildBody() {
       if (v.x > 0.45) p.z *= 1 - 0.45 * smoothstep(0.45, 1, v.x);  // заострённая левая доля
       if (v.y > 0) p.y *= 1 + 0.12 * (1 - v.x * v.x);
     }, 6);
-    paintNoise(g, '#7b2d22', { amp: 0.12, extra: (c, x, y, z) => { if (Math.abs(x - 0.03) < 0.003 && z > 0.02 && y > -0.01) c.multiplyScalar(0.7); } });
-    add('liver', g, 'organ', '#7b2d22', { pos: V(-0.035, 1.085, 0.018), rot: [0, 0, 0.08], part: 'Печень: правая и левая доли', anchor: true });
+    paintNoise(g, '#9c3420', { amp: 0.12, extra: (c, x, y, z) => { if (Math.abs(x - 0.03) < 0.003 && z > 0.02 && y > -0.01) c.multiplyScalar(0.7); } });
+    add('liver', g, 'organ', '#9c3420', { pos: V(-0.035, 1.085, 0.018), rot: [0, 0, 0.08], part: 'Печень: правая и левая доли', anchor: true });
   }
-  add('gallbladder', varTube([[-0.04, 1.022, 0.07], [-0.042, 1.04, 0.055], [-0.035, 1.06, 0.035]], interp([[0, 0.013], [0.5, 0.011], [1, 0.004]]), { tubular: 16, radial: 14 }), 'organ', '#4f8a3e', { part: 'Желчный пузырь', anchor: true });
+  add('gallbladder', varTube([[-0.04, 1.022, 0.07], [-0.042, 1.04, 0.055], [-0.035, 1.06, 0.035]], interp([[0, 0.013], [0.5, 0.011], [1, 0.004]]), { tubular: 16, radial: 14 }), 'organ', '#4fb33a', { part: 'Желчный пузырь', anchor: true });
   // ---- поджелудочная, селезёнка ----
-  add('pancreas', varTube([[-0.022, 0.995, 0.01], [0.0, 1.005, 0.0], [0.03, 1.015, -0.015], [0.06, 1.03, -0.025], [0.09, 1.045, -0.03]], (t) => interp([[0, 0.017], [0.25, 0.012], [0.7, 0.0105], [1, 0.006]])(t) * (1 + 0.12 * Math.sin(t * 45)), { tubular: 60, radial: 14 }), 'organ', '#e2b27a', { part: 'Поджелудочная железа: головка, тело, хвост', anchor: true, freq: 220 });
-  add('spleen', blob(0.022, 0.048, 0.033, (v, p) => { if (v.x < 0) p.x *= 0.5; }), 'organ', '#7a2643', { pos: V(0.1, 1.075, -0.04), rot: [-0.3, 0, 0.3], part: 'Селезёнка', anchor: true });
+  add('pancreas', varTube([[-0.022, 0.995, 0.01], [0.0, 1.005, 0.0], [0.03, 1.015, -0.015], [0.06, 1.03, -0.025], [0.09, 1.045, -0.03]], (t) => interp([[0, 0.017], [0.25, 0.012], [0.7, 0.0105], [1, 0.006]])(t) * (1 + 0.12 * Math.sin(t * 45)), { tubular: 60, radial: 14 }), 'organ', '#f2c24c', { part: 'Поджелудочная железа: головка, тело, хвост', anchor: true, freq: 220 });
+  add('spleen', blob(0.022, 0.048, 0.033, (v, p) => { if (v.x < 0) p.x *= 0.5; }), 'organ', '#8b2f7a', { pos: V(0.1, 1.075, -0.04), rot: [-0.3, 0, 0.3], part: 'Селезёнка', anchor: true });
   // ---- кишечник ----
   {
     const duo = [V(-0.025, 1.012, 0.04), V(-0.045, 1.0, 0.025), V(-0.046, 0.975, 0.01), V(-0.025, 0.964, 0.0), V(0.005, 0.968, 0.0), V(0.026, 0.982, 0.004)];
-    add('smallIntestine', varTube(duo, 0.0115, { tubular: 40, radial: 12 }), 'organ', '#dc9c86', { part: 'Двенадцатиперстная кишка' });
+    add('smallIntestine', varTube(duo, 0.0115, { tubular: 40, radial: 12 }), 'organ', '#f3b39a', { part: 'Двенадцатиперстная кишка' });
     const R = rng(5);
     const pts = [V(0.026, 0.982, 0.004), V(0.06, 0.972, 0.03)];
     const rows = [0.964, 0.948, 0.932, 0.916, 0.9, 0.884, 0.87];
@@ -665,13 +672,13 @@ export function buildBody() {
       }
     });
     pts.push(V(-0.072, 0.882, 0.03), V(-0.084, 0.888, 0.03));
-    add('smallIntestine', varTube(pts, 0.0108, { tubular: 600, radial: 12, tension: 0.5 }), 'organ', '#e3a48e', { part: 'Тощая и подвздошная кишка', anchor: true });
+    add('smallIntestine', varTube(pts, 0.0108, { tubular: 600, radial: 12, tension: 0.5 }), 'organ', '#f5ab98', { part: 'Тощая и подвздошная кишка', anchor: true });
   }
   {
     const pts = [[-0.085, 0.872, 0.03], [-0.092, 0.9, 0.032], [-0.098, 0.96, 0.03], [-0.095, 1.008, 0.035], [-0.08, 1.022, 0.05], [-0.04, 0.99, 0.06], [0.0, 0.982, 0.062], [0.04, 0.99, 0.058], [0.085, 1.035, 0.042], [0.105, 1.0, 0.024], [0.105, 0.94, 0.02], [0.098, 0.89, 0.03], [0.07, 0.862, 0.044], [0.035, 0.866, 0.044], [0.01, 0.86, 0.0], [0.0, 0.84, -0.04], [0.0, 0.805, -0.05], [0.0, 0.786, -0.045]];
     const base = interp([[0, 0.026], [0.08, 0.021], [0.7, 0.019], [0.8, 0.016], [0.88, 0.018], [0.97, 0.015], [1, 0.01]]);
-    add('largeIntestine', varTube(pts, (t) => base(t) * (t < 0.82 ? 1 + 0.13 * Math.abs(Math.sin(t * PI * 30)) : 1), { tubular: 400, radial: 18 }), 'organ', '#c98d6f', { part: 'Ободочная и прямая кишка', anchor: true });
-    add('largeIntestine', varTube([[-0.085, 0.866, 0.03], [-0.078, 0.85, 0.034], [-0.07, 0.842, 0.03]], 0.0042, { tubular: 10, radial: 8 }), 'organ', '#c98d6f', { part: 'Червеобразный отросток (аппендикс)' });
+    add('largeIntestine', varTube(pts, (t) => base(t) * (t < 0.82 ? 1 + 0.13 * Math.abs(Math.sin(t * PI * 30)) : 1), { tubular: 400, radial: 18 }), 'organ', '#c7803f', { part: 'Ободочная и прямая кишка', anchor: true });
+    add('largeIntestine', varTube([[-0.085, 0.866, 0.03], [-0.078, 0.85, 0.034], [-0.07, 0.842, 0.03]], 0.0042, { tubular: 10, radial: 8 }), 'organ', '#c7803f', { part: 'Червеобразный отросток (аппендикс)' });
   }
   // ---- почки, надпочечники, мочевыделение ----
   for (const s of SIDES) {
@@ -681,16 +688,16 @@ export function buildBody() {
       const k = smoothstep(0.3, 0.9, -s * v.x) * (1 - smoothstep(0.2, 0.55, Math.abs(v.y)));
       p.x *= 1 - 0.5 * k;
     });
-    add(id, kg, 'organ', '#8f3530', { pos: V(s * 0.056, yk, -0.06), rot: [0, 0, s * 0.18], part: s < 0 ? 'Правая почка' : 'Левая почка', anchor: true });
+    add(id, kg, 'organ', '#b23a2c', { pos: V(s * 0.056, yk, -0.06), rot: [0, 0, s * 0.18], part: s < 0 ? 'Правая почка' : 'Левая почка', anchor: true });
     const ag = blob(s < 0 ? 0.012 : 0.008, s < 0 ? 0.012 : 0.017, 0.006, (v, p) => {
       const f = 1 - 0.6 * smoothstep(-0.2, 1, v.y);
       p.x *= f; p.z *= f;
       if (s > 0) p.x += 0.005 * v.y * v.y * -s;
     });
-    add('adrenals', ag, 'organ', '#d6a24e', { pos: V(s * 0.047, yk + 0.056, -0.056), part: s < 0 ? 'Правый надпочечник' : 'Левый надпочечник', anchor: s < 0 });
+    add('adrenals', ag, 'organ', '#f4b52e', { pos: V(s * 0.047, yk + 0.056, -0.056), part: s < 0 ? 'Правый надпочечник' : 'Левый надпочечник', anchor: s < 0 });
     add('ureters', varTube([[s * 0.036, yk - 0.005, -0.055], [s * 0.034, 0.95, -0.042], [s * 0.044, 0.89, -0.02], [s * 0.03, 0.862, 0.016], [s * 0.018, 0.858, 0.026]], 0.0026, { tubular: 40, radial: 6 }), 'organ', '#d8b090', { part: s < 0 ? 'Правый мочеточник' : 'Левый мочеточник', anchor: s < 0 });
   }
-  add('bladder', blob(0.033, 0.028, 0.029, (v, p) => { if (v.y > 0.3) p.y *= 0.85; }), 'organ', '#d8a090', { pos: V(0, 0.862, 0.028), part: 'Мочевой пузырь', anchor: true });
+  add('bladder', blob(0.033, 0.028, 0.029, (v, p) => { if (v.y > 0.3) p.y *= 0.85; }), 'organ', '#e8cf5a', { pos: V(0, 0.862, 0.028), part: 'Мочевой пузырь', anchor: true });
 
   // =====================================================================
   //  КРОВЕНОСНАЯ СИСТЕМА
@@ -740,15 +747,19 @@ export function buildBody() {
         let dir = V(R() - 0.5, R() - 0.5, R() - 0.5).normalize();
         const steps = 9;
         const step = Math.max(size.x, size.y, size.z) * 0.09;
+        const keep = (q) => { // сеть остаётся внутри эллипсоида своего участка
+          const f = Math.hypot((q.x - center.x) / size.x, (q.y - center.y) / size.y, (q.z - center.z) / size.z) / 0.62;
+          return f > 1 ? q.sub(center).divideScalar(f).add(center) : q;
+        };
         for (let i = 0; i < steps; i++) {
-          const q = p.clone().addScaledVector(dir, step);
+          const q = keep(p.clone().addScaledVector(dir, step));
           dir.add(V(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(1.1)).normalize();
           pos.push(p.x, p.y, p.z, q.x, q.y, q.z);
           tmp.copy(red).lerp(blue, i / steps); col.push(tmp.r, tmp.g, tmp.b);
           tmp.copy(red).lerp(blue, (i + 1) / steps); col.push(tmp.r, tmp.g, tmp.b);
           if (R() < 0.4) {
             const bdir = dir.clone().add(V(R() - 0.5, R() - 0.5, R() - 0.5)).normalize();
-            const b2 = q.clone().addScaledVector(bdir, step * 0.8);
+            const b2 = keep(q.clone().addScaledVector(bdir, step * 0.8));
             pos.push(q.x, q.y, q.z, b2.x, b2.y, b2.z);
             tmp.copy(red).lerp(blue, (i + 1) / steps); col.push(tmp.r, tmp.g, tmp.b);
             tmp.copy(red).lerp(blue, (i + 1.6) / steps); col.push(tmp.r, tmp.g, tmp.b);
@@ -761,10 +772,10 @@ export function buildBody() {
     for (const s of SIDES) {
       net(V(s * 0.278, 0.82, 0.016), V(0.04, 0.05, 0.012), seed++, 14);
       net(V(s * 0.09, 0.035, 0.06), V(0.05, 0.02, 0.08), seed++, 14);
-      net(V(s * 0.11, 1.27, 0.01), V(0.02, 0.12, 0.08), seed++, 16);
+      net(V(s * 0.08, 1.27, 0.0), V(0.05, 0.14, 0.08), seed++, 16);
       net(V(s * 0.062, s < 0 ? 0.995 : 1.015, -0.07), V(0.02, 0.06, 0.02), seed++, 8);
-      net(V(s * 0.06, 1.68, 0.03), V(0.03, 0.06, 0.05), seed++, 8);
-      net(V(s * 0.1, 0.7, 0.02), V(0.03, 0.12, 0.03), seed++, 10);
+      net(V(s * 0.038, 1.675, 0.0), V(0.04, 0.06, 0.09), seed++, 10);
+      net(V(s * 0.095, 0.7, 0.012), V(0.06, 0.14, 0.06), seed++, 12);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -869,7 +880,7 @@ export function buildBody() {
     add('armNerves', varTube([plex[3], [s * 0.192, 1.3, -0.03], [s * 0.222, 1.2, -0.028], [s * 0.246, 1.12, -0.006], [s * 0.266, 0.98, -0.008], [s * 0.285, 0.86, 0.004]], 0.0018, { tubular: 40, radial: 6 }), 'nerve', COL.nerve, { part: `Лучевой нерв (${side})` });
     add('sciatic', varTube([[s * 0.03, 0.93, -0.068], [s * 0.06, 0.885, -0.08], [s * 0.09, 0.85, -0.065], [s * 0.095, 0.75, -0.045], [s * 0.092, 0.6, -0.034], [s * 0.09, 0.53, -0.032]], 0.0042, { tubular: 40, radial: 8 }), 'nerve', COL.nerve, { part: `Седалищный нерв (${side})`, anchor: s < 0 });
     add('sciatic', varTube([[s * 0.09, 0.53, -0.032], [s * 0.088, 0.4, -0.03], [s * 0.085, 0.2, -0.02], [s * 0.078, 0.07, -0.02], [s * 0.082, 0.02, 0.02]], 0.0026, { tubular: 40, radial: 6 }), 'nerve', COL.nerve, { part: `Большеберцовый нерв (${side})` });
-    add('sciatic', varTube([[s * 0.09, 0.53, -0.032], [s * 0.108, 0.47, -0.022], [s * 0.115, 0.44, 0.0], [s * 0.105, 0.35, 0.018], [s * 0.095, 0.15, 0.022], [s * 0.09, 0.05, 0.05]], 0.002, { tubular: 40, radial: 6 }), 'nerve', COL.nerve, { part: `Общий малоберцовый нерв (${side})` });
+    add('sciatic', varTube([[s * 0.09, 0.53, -0.032], [s * 0.108, 0.47, -0.022], [s * 0.115, 0.44, 0.0], [s * 0.105, 0.35, 0.012], [s * 0.094, 0.15, 0.008], [s * 0.089, 0.05, 0.03]], 0.002, { tubular: 40, radial: 6 }), 'nerve', COL.nerve, { part: `Общий малоберцовый нерв (${side})` });
     add('vagus', varTube([[s * 0.012, 1.585, -0.03], [s * 0.03, 1.53, 0.0], [s * 0.033, 1.45, 0.008], [s * 0.025, 1.36, 0.0], [s * 0.018, 1.26, -0.03], [s * 0.012, 1.17, -0.03], [s * 0.02, 1.1, -0.004], [0.035, 1.065, 0.02]], 0.0017, { tubular: 60, radial: 6 }), 'nerve', COL.nerve, { part: `Блуждающий нерв (${side})`, anchor: s < 0 });
   }
   {
@@ -952,6 +963,20 @@ export function buildBody() {
     }
   }
   root.add(clothes);
+
+  // ---- всё внутреннее — под кожей ----
+  {
+    const GAP = { skeleton: 0.003, muscles: 0.001, circulatory: 0.0035, nervous: 0.003 };
+    const skins = getStruct('skin').meshes.filter((m) => ['skin', 'skinv'].includes(m.material.userData.kind));
+    const jobs = [], tables = [];
+    for (const s of structures.values()) {
+      if (s.id === 'skin') continue;
+      const gap = GAP[s.systems[0]] ?? 0.003;
+      for (const mesh of s.meshes) jobs.push({ mesh, gap });
+    }
+    for (const f of flows) tables.push({ pts: f.table.pts, gap: 0.004 });
+    fitInside(skins, jobs, tables);
+  }
 
   // ---- якорные точки для подписей ----
   const tmpBox = new THREE.Box3();

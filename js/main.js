@@ -38,9 +38,9 @@ const state = {
 };
 
 // Одежда полностью видна только в режиме «человек снаружи» (одна кожа, без
-// прозрачности). Как только открыты скелет, органы и т.п. — она остаётся едва
-// заметной, чтобы не закрывать анатомию.
-const CLOTH_GHOST = 0.06;
+// прозрачности). Как только открыты скелет, органы и т.п. — она прячется,
+// чтобы не закрывать анатомию.
+const CLOTH_GHOST = 0;
 function clothTarget() {
   // у детской модели непрозрачная кожа всегда показывается в одежде
   if (ager && ager.age < 18 && state.layers.skin && state.skinOpacity > 0.3 && (!state.isolate || state.isolate === 'skin')) return 1;
@@ -249,6 +249,16 @@ function focusOn(s) {
   else if (dir.z < -0.2) dir.set(0, 0.12, 1).normalize();
   flyTo(center.clone().addScaledVector(dir, dist), center);
 }
+// камера вплотную к органам выбранной системы
+function frameSystem(sys) {
+  ager.flush();
+  const box = new THREE.Box3();
+  for (const s of structures.values()) if (s.systems.includes(sys)) box.union(s.box);
+  const c = box.getCenter(new THREE.Vector3()), q = box.getSize(new THREE.Vector3());
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = Math.max(q.y / 2 / tan, q.x / 2 / tan / camera.aspect) * 1.12 + q.z / 2;
+  flyTo(c.clone().add(new THREE.Vector3(0, 0.04, dist)), c);
+}
 function camView(name) {
   const t = controls.target.clone();
   const d = camera.position.distanceTo(t);
@@ -351,6 +361,8 @@ function setHover(h) {
 const labelEls = new Map();
 function buildLabels() {
   const host = $('#labels');
+  leads.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+  host.appendChild(leads);
   for (const s of structures.values()) {
     if (s.id === 'skin') continue;
     const el = document.createElement('div');
@@ -363,7 +375,57 @@ function buildLabels() {
     labelEls.set(s.id, { el, w: s.data.name.length * 6.6 + 26 });
   }
 }
-const proj = new THREE.Vector3();
+const proj = new THREE.Vector3(), corner = new THREE.Vector3();
+const leads = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+leads.setAttribute('class', 'leads');
+leads.setAttribute('aria-hidden', 'true');
+const ROW = 25;
+// Подписи стоят двумя колонками по бокам, к органам идут тонкие линии — сами органы не закрыты
+function sideLabels(items, W, H) {
+  let x0 = Infinity, x1 = -Infinity;
+  for (const { s } of items) for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? s.box.max.x : s.box.min.x, i & 2 ? s.box.max.y : s.box.min.y, i & 4 ? s.box.max.z : s.box.min.z).project(camera);
+    const x = (corner.x * 0.5 + 0.5) * W;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+  }
+  const mid = (Math.max(0, x0) + Math.min(W, x1)) / 2, cols = { l: [], r: [] };
+  const lg = $('#legend'), top = { l: lg.offsetHeight ? lg.offsetTop + lg.offsetHeight + 16 : 14, r: 14 }; // не поверх пояснения о цвете крови
+  const room = (side) => Math.min(W > 560 ? 13 : 8, Math.floor((H - 14 - top[side]) / ROW)); // больше подписей — уже каша из линий
+  for (const it of items) {
+    it.ok = it.x > 0 && it.x < W && it.y > 0 && it.y < H;
+    if (!it.ok) continue;
+    const L = it.L;
+    // сторона не скачет туда-сюда у органов на средней линии
+    if (!L.side || Math.abs(it.x - mid) > 14) L.side = it.x < mid ? 'l' : 'r';
+    let col = cols[L.side];
+    if (Math.abs(it.x - mid) <= 14 && col.length > cols[L.side === 'l' ? 'r' : 'l'].length + 2) { L.side = L.side === 'l' ? 'r' : 'l'; col = cols[L.side]; }
+    if (col.length < room(L.side)) col.push(it); else it.ok = false;
+  }
+  let d = '';
+  for (const side of ['l', 'r']) {
+    const col = cols[side].sort((a, b) => a.y - b.y);
+    let y = top[side];
+    for (const it of col) { it.ly = Math.max(y, it.y); y = it.ly + ROW; }
+    y = H - 14;
+    for (let i = col.length - 1; i >= 0; i--) { col[i].ly = Math.min(col[i].ly, y); y = col[i].ly - ROW; }
+    for (const it of col) {
+      const w = it.L.el.offsetWidth || it.L.w;
+      const lx = side === 'l' ? Math.max(4, x0 - 26 - w) : Math.min(W - w - 4, x1 + 26);
+      it.L.el.style.transform = `translate(${lx}px, ${it.ly - 11}px)`;
+      const ex = side === 'l' ? lx + w : lx, bx = ex + (side === 'l' ? 12 : -12);
+      if (side === 'l' ? bx < it.x : bx > it.x) d += `M${ex.toFixed(1)} ${it.ly.toFixed(1)}L${bx.toFixed(1)} ${it.ly.toFixed(1)}L${it.x.toFixed(1)} ${it.y.toFixed(1)}`;
+      d += `M${(it.x - 2).toFixed(1)} ${it.y.toFixed(1)}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`;
+    }
+  }
+  for (const it of items) {
+    it.L.el.classList.toggle('sel', it.s.id === state.selected);
+    it.L.el.style.opacity = it.ok ? 1 : 0;
+    it.L.el.style.pointerEvents = it.ok ? 'auto' : 'none';
+  }
+  leadPath(d);
+}
+let lastD = '';
+function leadPath(d) { if (d !== lastD) { lastD = d; leads.firstChild.setAttribute('d', d); } }
 function updateLabels() {
   const W = stage.clientWidth, H = viewH();
   const items = [];
@@ -379,6 +441,8 @@ function updateLabels() {
     items.push({ s, L, x, y, pri });
   }
   items.sort((a, b) => a.pri - b.pri);
+  if (!state.labelFilter && items.length > 1) { sideLabels(items, W, H); return; }
+  leadPath('');
   const placed = [];
   for (const it of items) {
     const rect = { x: it.x - 4, y: it.y - 11, w: it.L.w, h: 22 };
@@ -490,14 +554,15 @@ function buildUI() {
     { name: 'Человек', on: ['skin'], skin: 1 },
     { name: 'Мышцы', on: ['muscles'], muscle: 1 },
     { name: 'Скелет', on: ['skeleton'] },
-    { name: 'Органы', on: ['organs', 'skin'], skin: 0.1 },
+    { name: 'Органы', on: ['organs', 'skin'], skin: 0.1, zoom: 'organs' },
     { name: 'Сосуды', on: ['circulatory', 'skin'], skin: 0.1 },
     { name: 'Нервы', on: ['nervous', 'skin'], skin: 0.1 },
-    { name: 'Дыхание', on: ['respiratory', 'skin', 'skeleton'], skin: 0.1 },
-    { name: 'Пищеварение', on: ['digestive', 'skin'], skin: 0.1 },
+    { name: 'Дыхание', on: ['respiratory', 'skin', 'skeleton'], skin: 0.1, zoom: 'respiratory' },
+    { name: 'Пищеварение', on: ['digestive', 'skin'], skin: 0.1, zoom: 'digestive' },
     { name: 'Анатомия целиком', on: ['skeleton', 'organs', 'circulatory', 'nervous', 'respiratory', 'digestive'] },
   ];
   const pr = $('#presets');
+  let framed = false; // камера сейчас приближена быстрым режимом
   for (const p of presets) {
     const b = document.createElement('button');
     b.className = 'chip';
@@ -508,6 +573,8 @@ function buildUI() {
       if (p.skin !== undefined) setSkinOpacity(p.skin);
       setMuscleOpacity(p.muscle ?? (p.on.includes('muscles') ? 1 : state.muscleOpacity));
       refresh();
+      if (p.zoom) frameSystem(p.zoom); else if (framed) resetView();
+      framed = !!p.zoom;
     };
     pr.appendChild(b);
   }
@@ -517,7 +584,7 @@ function buildUI() {
   $('#muscleOpacity').oninput = (e) => setMuscleOpacity(+e.target.value);
   $('#optClothes').onchange = (e) => {
     state.clothes = e.target.checked;
-    if (state.clothes && clothTarget() < 1) toast('Одежда включена. Пока открыты внутренние слои, она почти прозрачная. Полностью она видна в режиме «Человек».');
+    if (state.clothes && clothTarget() < 1) toast('Одежда включена. Пока открыты внутренние слои, она спрятана. Полностью она видна в режиме «Человек».');
   };
   $('#optLabels').onchange = (e) => (state.labels = e.target.checked);
   $('#optFlow').onchange = (e) => (state.flow = e.target.checked);
