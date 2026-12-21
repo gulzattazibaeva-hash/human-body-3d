@@ -390,17 +390,18 @@ export function initLab(ctx) {
   }
   // ---- танцы ----
   const VIEWS = [['В костюме', ['skin'], 1, 1], ['Мышцы', ['skin', 'muscles'], 0.1, 1], ['Скелет', ['skin', 'skeleton'], 0.14, 1], ['Органы', ['skin', 'organs', 'circulatory', 'respiratory', 'skeleton'], 0.12, 1]];
-  const rate = () => lab.scenario.bpm / 60 * TEMPO[dance.tempo][1];
+  const rate = () => music.song ? music.songRate(lab.scenario.bpm) : lab.scenario.bpm / 60 * TEMPO[dance.tempo][1];
   function startDance(sc) {
-    dance.beat = 0; dance.until = 32;
-    if (poser.on) poser.unwind(movePose(sc.id, 0).stage[2]); else { poser.start(); lab.stage = 1; }
+    music.setSpeed(TEMPO[dance.tempo][1]);
     if (!dance.paused) music.play(sc.id, 0);
+    dance.beat = music.song ? music.songBeat(sc.bpm) : 0; dance.until = dance.beat + 32;
+    if (poser.on) poser.unwind(movePose(sc.id, dance.beat).stage[2]); else { poser.start(); lab.stage = 1; }
   }
   function stopDance() { if (poser.on) { poser.stop(); music.stop(); dance.mix = dance.paused = false; } }
   function updateDance(dt) {
     if (!isDance()) return;
     const sc = lab.scenario;
-    if (!dance.paused) dance.beat += dt * rate();
+    if (!dance.paused) dance.beat = music.song ? music.songBeat(sc.bpm) : dance.beat + dt * rate();
     poser.to(movePose(sc.id, dance.beat), 1 - Math.exp(-dt * 17));
     if (dance.paused) return;
     music.update(dance.beat, rate());
@@ -414,6 +415,7 @@ export function initLab(ctx) {
   function setDance(o) {
     Object.assign(dance, o);
     if ('view' in o) { restoreEmissive(lab.focused); lab.part = null; lab.focused = new Set(); state.labelFilter = lab.focused; applyLook(lab.scenario); }
+    if ('tempo' in o) music.setSpeed(TEMPO[dance.tempo][1]);
     if ('paused' in o) { if (o.paused) music.stop(); else music.play(lab.scenario.id, dance.beat); }
     applyVitals(); render();
   }
@@ -614,9 +616,13 @@ export function initLab(ctx) {
         <div class="deck">
           <button data-dance="pause" class="${dance.paused ? 'on' : ''}">${dance.paused ? '▶ Танцевать' : '❚❚ Пауза'}</button>
           <button data-dance="music" aria-pressed="${music.on}" class="${music.on ? 'on' : ''}">${music.on ? '♫ Музыка включена' : '♫ Музыка выключена'}</button>
+          <button data-dance="song" class="${music.song ? 'on' : ''}" title="Открыть песню с компьютера или телефона">${music.song ? `♫ ${esc(music.song.name.slice(0, 28))} · ${music.song.bpm} уд/мин` : '🎵 Своя песня'}</button>
+          ${music.song ? '<button data-dance="nosong">✕ Музыка сайта</button>' : ''}
+          <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden data-songfile>
           <button data-dance="random">⚄ Случайный танец</button>
           <button data-dance="mix" aria-pressed="${dance.mix}" class="${dance.mix ? 'on' : ''}">∞ Дискотека нон‑стоп</button>
         </div>
+        <p class="skill-key song-note">${music.song ? 'Танцор слушает вашу песню и двигается в её ритм. Песня остаётся у вас: файл никуда не отправляется.' : 'Хотите под настоящую песню? Нажмите «Своя песня» и выберите музыку с компьютера или телефона: танцор сам найдёт ритм.'}</p>
         <p class="lab-lead">${esc(sc.lead)}</p>
         <div class="info-sec"><h5>Кого показать</h5><div class="parts">${VIEWS.map((q, i) => `<button class="${i === dance.view ? 'on' : ''}" aria-pressed="${i === dance.view}" data-dview="${i}">${q[0]}</button>`).join('')}</div></div>
         <div class="info-sec"><h5>Темп</h5><div class="parts">${TEMPO.map((q, i) => `<button class="${i === dance.tempo ? 'on' : ''}" aria-pressed="${i === dance.tempo}" data-tempo="${i}">${q[0]}</button>`).join('')}</div></div>
@@ -728,9 +734,26 @@ export function initLab(ctx) {
       const a = b.dataset.dance;
       if (a === 'pause') setDance({ paused: !dance.paused });
       else if (a === 'music') { music.toggle(); render(); }
+      else if (a === 'song') panel.querySelector('[data-songfile]').click();
+      else if (a === 'nosong') { music.clearSong(); if (!dance.paused) music.play(sc.id, dance.beat); render(); }
       else if (a === 'random') { dance.paused = false; nextDance(); }
       else { dance.mix = !dance.mix; dance.until = dance.beat + 16; if (dance.mix && dance.paused) setDance({ paused: false }); else render(); }
     }));
+    const sf = panel.querySelector('[data-songfile]');
+    if (sf) sf.onchange = async () => {
+      const f = sf.files[0], btn = panel.querySelector('[data-dance="song"]');
+      if (!f) return;
+      if (btn) { btn.textContent = '⏳ Слушаю ритм…'; btn.disabled = true; }
+      try {
+        await music.loadSong(f);
+        if (dance.paused) dance.paused = false;
+        if (isDance()) startDance(lab.scenario);
+        render();
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '✕ Этот файл не открылся'; }
+        setTimeout(render, 2500);
+      }
+    };
     panel.querySelectorAll('[data-effort]').forEach((b) => (b.onclick = () => setTraining({ effort: b.dataset.effort === '1' })));
     panel.querySelectorAll('[data-moment]').forEach((b) => (b.onclick = () => setMoment(b.dataset.moment[0] === '1', b.dataset.moment[1] === '1')));
     panel.querySelectorAll('[data-organ]').forEach((b) => (b.onclick = () => pickOrgan(EFFECTS[sc.id].organs[+b.dataset.organ])));

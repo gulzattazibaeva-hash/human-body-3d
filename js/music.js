@@ -1,6 +1,7 @@
 // =============================================================
 //  music.js — музыка для раздела «Танцы». Записей нет: ударные, бас
 //  и мелодию синтезирует браузер по нотам, придуманным для сайта.
+//  Можно включить и свою песню с устройства: темп найдёт findBeat().
 //  Звук следует за долями танца, поэтому движения всегда в ритм.
 // =============================================================
 // Такт — строка из шагов по четверти доли. x — удар.
@@ -20,6 +21,51 @@ const T = {
   karajorga: { kick: 'x.....x.', snare: '..x...xx', hat: 'x.x.', bass: [38, 0, 45, 0, 38, 45, 0, 45], lead: [62, 69, 67, 69, 65, 67, 62, 0, 60, 62, 65, 62, 67, 65, 62, 0, 74, 72, 69, 72, 67, 69, 65, 0, 62, 65, 67, 65, 62, 60, 62, 0], wave: 'pluck' },
 };
 const HZ = (m) => 440 * 2 ** ((m - 69) / 12);
+
+// Темп и первая доля песни: всплески громкости (бочка и щелчки) по 5 мс,
+// затем ищем, через сколько они повторяются (70–180 ударов в минуту).
+export function findBeat(buf) {
+  const hop = Math.round(buf.sampleRate / 200), FPS = buf.sampleRate / hop, cut = 1 - Math.exp(-2 * Math.PI * 180 / buf.sampleRate);
+  const ch = []; for (let i = 0; i < buf.numberOfChannels; i++) ch.push(buf.getChannelData(i));
+  const n = Math.floor(buf.length / hop), env = new Float32Array(n);
+  let lp = 0, prev = 0;
+  for (let f = 0; f < n; f++) {
+    let lo = 0, hi = 0;
+    for (let i = f * hop, end = i + hop; i < end; i++) {
+      let s = 0; for (const c of ch) s += c[i];
+      s /= ch.length; lp += cut * (s - lp);
+      lo += lp * lp; hi += (s - lp) * (s - lp);
+    }
+    const v = Math.log1p(2000 * lo / hop) + 0.6 * Math.log1p(2000 * hi / hop);
+    env[f] = Math.max(0, v - prev); prev = v;
+  }
+  // кусок из середины песни, до 90 секунд
+  const a = Math.max(0, Math.floor(n / 2 - 45 * FPS)), b = Math.min(n, a + 90 * FPS);
+  const ac = (L) => { let s = 0; for (let i = a; i + L < b; i++) s += env[i] * env[i + L]; return s / (b - a - L); };
+  const lo = Math.floor(FPS * 60 / 180), hi = Math.ceil(FPS * 60 / 70), sc = [];
+  for (let L = lo; L <= hi * 2 + 1; L++) sc[L] = ac(L);
+  let best = lo, bv = -1;
+  for (let L = lo; L <= hi; L++) { const v = sc[L] + 0.5 * (sc[2 * L] || 0); if (v > bv) { bv = v; best = L; } }
+  let P = best;
+  if (sc[best - 1] !== undefined && sc[best + 1] !== undefined) {
+    const y0 = sc[best - 1], y1 = sc[best], y2 = sc[best + 1], d = y0 - 2 * y1 + y2;
+    if (d < 0) P += 0.5 * (y0 - y2) / d;
+  }
+  // уточняем темп и первую долю вместе: сетка долей, на которую по всей
+  // песне ложится больше всего всплесков
+  const P0 = P;
+  let off = 0, ov = -1;
+  for (let q = P0 * 0.985; q <= P0 * 1.015; q += 0.025) {
+    for (let ph = 0; ph < q; ph += 0.5) {
+      let s = 0, c = 0; for (let t = ph; t < n; t += q, c++) s += env[Math.round(t)] || 0;
+      s /= c;
+      if (s > ov) { ov = s; off = ph; P = q; }
+    }
+  }
+  let bpm = FPS * 60 / P;
+  if (!(bpm > 0)) bpm = 120;
+  return [bpm, off / FPS];
+}
 
 export function initMusic() {
   let ac = null, out, noise, next = 0, id = null, on = true;
@@ -62,14 +108,50 @@ export function initMusic() {
       tone('sawtooth', HZ(n), at, 0.34, 0.2, { att: 0.002, cut: 1900 }); tone('triangle', HZ(n - 5), at + 0.012, 0.26, 0.12, { att: 0.002 });
     } else tone(p.wave, HZ(n), at, p.wave === 'sine' ? d * 4 : d * 1.9, p.wave === 'sine' ? 0.2 : 0.09, { cut: 2600 });
   }
+  // ---- своя песня: файл с устройства пользователя, никуда не отправляется ----
+  let song = null, speed = 1;
+  const songTime = () => !song ? 0 : song.src ? song.base + (ac.currentTime - song.t0) * speed : song.base;
+  const songBpm = (target) => song.bpm * 2 ** Math.round(Math.log2(target / song.bpm));
+  function songStart() {
+    if (song.src) return;
+    const s = ac.createBufferSource();
+    s.buffer = song.buf; s.loop = true; s.playbackRate.value = speed; s.connect(song.g);
+    s.start(0, song.base % song.buf.duration);
+    song.src = s; song.t0 = ac.currentTime;
+  }
+  function songPause() {
+    if (!song || !song.src) return;
+    song.base = songTime(); song.src.stop(); song.src.disconnect(); song.src = null;
+  }
   return {
     get on() { return on; },
-    toggle() { on = !on; if (!on && out) out.gain.setTargetAtTime(0, ac.currentTime, 0.03); },
-    play(name, beat) { open(); id = name; next = Math.ceil(beat * 4); if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); },
-    stop() { id = null; if (out) out.gain.setTargetAtTime(0, ac.currentTime, 0.05); },
+    toggle() { on = !on; if (!on && out) out.gain.setTargetAtTime(0, ac.currentTime, 0.03); if (song) song.g.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, 0.03); },
+    play(name, beat) {
+      open(); id = name; next = Math.ceil(beat * 4);
+      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      if (song) { out.gain.setTargetAtTime(0, ac.currentTime, 0.03); songStart(); }
+    },
+    stop() { id = null; if (out) out.gain.setTargetAtTime(0, ac.currentTime, 0.05); songPause(); },
+    get song() { return song && { name: song.name, bpm: Math.round(song.bpm) }; },
+    async loadSong(file) {
+      open();
+      if (!ac) throw new Error('no audio');
+      const data = await file.arrayBuffer();
+      const buf = await new Promise((ok, bad) => { const p = ac.decodeAudioData(data, ok, bad); if (p && p.catch) p.catch(bad); });
+      const [bpm, off] = findBeat(buf);
+      this.clearSong();
+      const g = ac.createGain(); g.gain.value = on ? 0.9 : 0; g.connect(ac.destination);
+      song = { buf, bpm, off, g, base: 0, src: null, t0: 0, name: file.name.replace(/\.[^.]+$/, '') };
+      return this.song;
+    },
+    clearSong() { if (!song) return; songPause(); song.g.disconnect(); song = null; },
+    setSpeed(x) { if (song && song.src) { songPause(); speed = x; songStart(); } else speed = x; },
+    // доля и долей в секунду по песне; target — обычный темп танца
+    songBeat(target) { return (songTime() - song.off) * songBpm(target) / 60 + 4; },
+    songRate(target) { return songBpm(target) / 60 * speed; },
     // beat — текущая доля, rate — долей в секунду
     update(beat, rate) {
-      if (!ac || !id || ac.state !== 'running') return;
+      if (!ac || !id || ac.state !== 'running' || song) return;
       const now = Math.ceil(beat * 4);
       if (next < now) next = now;
       if (!on) return;
