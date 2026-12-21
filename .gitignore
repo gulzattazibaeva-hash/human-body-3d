@@ -18,3 +18,10 @@
 /android/**/build/
 /android/local.properties
 /android/app/src/main/assets/
+
+# Режим малыша (приложение режима дня) — страница, Android-проект и готовый APK
+!/baby-routine/
+/baby-routine/android/.gradle/
+/baby-routine/android/**/build/
+/baby-routine/android/local.properties
+/baby-routine/android/app/src/main/assets/
