@@ -265,15 +265,27 @@ export function buildHead(skinColor) {
 
   // ---- глаза ----
   // лучи пускаем только в кожу вокруг глаз: вся голова слишком подробная
-  const near = (() => {
-    const q = merged.attributes.position, ix = merged.index.array, out = [];
+  // высота кожи над точкой (x, y): треугольники разложены по клеткам 1 мм
+  const cells = new Map(), CK = (x, y) => Math.floor(x * 1000) * 1000 + Math.floor(y * 1000);
+  {
+    const q = merged.attributes.position, ix = merged.index.array;
     const ok = (i) => q.getZ(i) > 0.03 && Math.abs(q.getX(i)) < 0.056 && q.getY(i) > -0.008 && q.getY(i) < 0.026;
-    for (let i = 0; i < ix.length; i += 3) if (ok(ix[i]) && ok(ix[i + 1]) && ok(ix[i + 2])) out.push(ix[i], ix[i + 1], ix[i + 2]);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', q); g.setIndex(out);
-    return new THREE.Mesh(g, headMesh.material);
-  })();
-  const zAt = (x, y) => { ray.set(V(x, y, 0.3), V(0, 0, -1)); const h = ray.intersectObject(near)[0]; return h ? h.point.z : hitZ(x, y); };
+    for (let i = 0; i < ix.length; i += 3) {
+      if (!(ok(ix[i]) && ok(ix[i + 1]) && ok(ix[i + 2]))) continue;
+      const t = [0, 1, 2].flatMap((k) => [q.getX(ix[i + k]), q.getY(ix[i + k]), q.getZ(ix[i + k])]), F = (k) => Math.floor(k * 1000);
+      for (let a = F(Math.min(t[0], t[3], t[6])); a <= F(Math.max(t[0], t[3], t[6])); a++) for (let b = F(Math.min(t[1], t[4], t[7])); b <= F(Math.max(t[1], t[4], t[7])); b++) { const k = a * 1000 + b, c = cells.get(k); if (c) c.push(t); else cells.set(k, [t]); }
+    }
+  }
+  const zAt = (x, y) => {
+    let z = -9;
+    for (const t of cells.get(CK(x, y)) || []) {
+      const d = (t[3] - t[0]) * (t[7] - t[1]) - (t[6] - t[0]) * (t[4] - t[1]);
+      if (Math.abs(d) < 1e-16) continue;
+      const a = ((x - t[0]) * (t[7] - t[1]) - (t[6] - t[0]) * (y - t[1])) / d, b = ((t[3] - t[0]) * (y - t[1]) - (x - t[0]) * (t[4] - t[1])) / d;
+      if (a >= -1e-6 && b >= -1e-6 && a + b <= 1.000001) z = Math.max(z, t[2] + a * (t[5] - t[2]) + b * (t[8] - t[2]));
+    }
+    return z > -9 ? z : hitZ(x, y);
+  };
   for (const s of [-1, 1]) {
     const NU = 44, NV = 18, pos = [], uv = [], idx = [];
     for (let i = 0; i <= NU; i++) {
@@ -333,7 +345,7 @@ export function buildHead(skinColor) {
 function mergeIndexed(g) {
   const p = g.attributes.position, map = new Map(), pos = [], idx = [];
   for (let i = 0; i < p.count; i++) {
-    const k = `${Math.round(p.getX(i) * 1e5)},${Math.round(p.getY(i) * 1e5)},${Math.round(p.getZ(i) * 1e5)}`;
+    const k = ((Math.round(p.getX(i) * 9e4) + 1e5) * 2e5 + Math.round(p.getY(i) * 9e4) + 1e5) * 2e5 + Math.round(p.getZ(i) * 9e4) + 1e5;
     let j = map.get(k);
     if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); }
     idx.push(j);

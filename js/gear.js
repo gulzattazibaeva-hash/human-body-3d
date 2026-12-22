@@ -5,6 +5,7 @@
 //  подгоняются по размеру головы модели.
 // =============================================================
 import * as THREE from 'three';
+import { WORN } from './age.js';
 
 const PAD = 0.011;
 
@@ -22,6 +23,7 @@ export function initGear({ scene, structures, body, state }) {
   // ---------------- форма ----------------
   function buildUniform() {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, envMapIntensity: 0.4, side: THREE.DoubleSide, transparent: true });
+    mat.userData.fabric = true;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader
@@ -61,12 +63,13 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     const meshes = [];
     for (const src of structures.get('skin').meshes) {
       const p = src.userData.part || '';
-      const part = /Туловище/.test(p) ? 0 : /Плеч|Рук|рук/.test(p) && !/Кист|кист|Палец/.test(p) ? 1 : /Ног|ног/.test(p) ? 2 : /Кист|кист|альц|алец|адон/.test(p) ? 3 : -1;
+      const part = /Ногт/.test(p) ? 3 : /Туловище/.test(p) ? 0 : /Плеч|Рук|рук/.test(p) && !/Кист|кист|Палец/.test(p) ? 1 : /Ног|ног/.test(p) ? 2 : /Кист|кист|альц|алец|адон/.test(p) ? 3 : -1;
       if (part < 0) continue;
       src.updateWorldMatrix(true, false);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', src.geometry.attributes.position.clone());
       g.setAttribute('normal', src.geometry.attributes.normal.clone());
+      if (src.geometry.attributes.aLimb) g.setAttribute('aLimb', src.geometry.attributes.aLimb);
       if (src.geometry.index) g.setIndex(src.geometry.index.clone());
       g.applyMatrix4(src.matrixWorld);
       const a = g.attributes.position.array, n = g.attributes.normal.array;
@@ -256,7 +259,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   function wear(l, o = {}) {
     const key = `${o.mask || ''}|${!!o.noHat}`;
     if (l === look && key === worn) return;
-    look = l; worn = key;
+    look = l; worn = key; WORN.value = 0;
     clearHats();
     group.visible = !!l;
     for (const m of own) m.visible = !l;
@@ -281,10 +284,12 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   // форма исчезает вместе с обычной одеждой, когда открыты внутренние слои
   function update(inside) {
     group.visible = !!look && !inside;
+    WORN.value = 0;
     if (!look) return;
     const op = state.clothFade > 0.07 ? state.clothFade : 0;
     for (const m of kit.meshes) m.visible = op > 0;
     for (const m of hats.children) if (m.userData.cloth) m.visible = op > 0.5;
+    WORN.value = group.visible && op > 0.95 ? 1 : 0;
     kit.mat.opacity = op;
     kit.mat.depthWrite = op > 0.5;
   }

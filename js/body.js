@@ -14,9 +14,10 @@ import {
 import { DATA } from './data.js';
 import { buildHead } from './face.js';
 import { fitInside } from './fit.js';
+import { buildSculpt } from './sculpt.js';
 
 const COL = {
-  skin: '#c98d6c', muscle: '#a8352f', tendon: '#e3d9c6', bone: '#e6dbc0', cartilage: '#c3d3dc',
+  skin: '#c69378', nail: '#d9a48e', muscle: '#a8352f', tendon: '#e3d9c6', bone: '#e6dbc0', cartilage: '#c3d3dc',
   disc: '#b4c4d2', teeth: '#f4efe2', artery: '#d42a36', vein: '#2f56c9', nerve: '#f2cf4a',
 };
 const SIDES = [-1, 1];
@@ -46,7 +47,7 @@ export function buildBody() {
     let m;
     switch (kind) {
       case 'skin':
-        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5, clearcoat: 0.06 });
+        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5 });
         break;
       case 'skinv': // кожа головы с раскраской по вершинам (губы, брови, ноздри)
         m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.64, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.6 });
@@ -101,6 +102,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
     if ((kind === 'bone' || kind === 'organ') && !geo.attributes.color) {
       paintNoise(geo, color, { amp: kind === 'bone' ? 0.08 : 0.15, freq: o.freq ?? 70, extra: o.paint });
     }
+    if (kind === 'muscle' && !geo.userData.curve && geo.attributes.uv) { const q = geo.attributes.uv; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + 4); } // плоские мышцы: без сухожилий на концах (look.js)
     const mesh = kind === 'line' ? new THREE.LineSegments(geo, m) : new THREE.Mesh(geo, m);
     if (o.pos) mesh.position.copy(o.pos);
     if (o.rot) mesh.rotation.set(o.rot[0], o.rot[1], o.rot[2]);
@@ -161,56 +163,27 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
     return TZ(y) - TD(y) * Math.sqrt(1 - r * r);
   };
 
+  const sculpt = buildSculpt({ TW, TD, TZ, finger });
+
   // =====================================================================
   //  КОЖА
   // =====================================================================
   {
-    const rings = [];
-    const N = 72;
-    for (let y = 0.76; y <= 1.6201; y += 0.008) {
-      const ring = [];
-      for (let j = 0; j < N; j++) ring.push(torsoPt((j / N) * PI * 2, y));
-      rings.push(ring);
-    }
-    add('skin', ringSurface(rings), 'skin', COL.skin, { part: 'Туловище и шея', anchor: true });
+    // цельное тело: туловище, руки и ноги плавно переходят друг в друга (sculpt.js)
+    for (const d of sculpt.parts) add('skin', d.geo, 'skin', d.nail ? COL.nail : COL.skin, { part: d.part, anchor: d.anchor });
 
     // голова и лицо (face.js)
     for (const d of buildHead(COL.skin)) add('skin', d.geo, d.kind, d.color, { pos: d.pos, rot: d.rot, part: d.part, anchor: d.anchor, map: d.map });
 
-    for (const s of SIDES) {
-      // руки
-      const armR = interp([[0, 0.055], [0.1, 0.052], [0.2, 0.046], [0.38, 0.041], [0.5, 0.034], [0.6, 0.038], [0.75, 0.031], [0.95, 0.024], [1, 0.023]]);
-      add('skin', varTube([[s * 0.15, 1.415, -0.01], [s * 0.19, 1.40, -0.01], [s * 0.21, 1.32, -0.012], [s * 0.225, 1.20, -0.018], [s * 0.238, 1.10, -0.018], [s * 0.255, 0.98, -0.004], [s * 0.27, 0.875, 0.008], [s * 0.274, 0.855, 0.01]], armR, { tubular: 80, radial: 28 }), 'skin', COL.skin, { part: 'Рука' });
-      add('skin', blob(0.06, 0.055, 0.058), 'skin', COL.skin, { pos: V(s * 0.165, 1.405, -0.012), part: 'Плечо' });
-      // кисть: ладонь
-      const palmW = interp([[0, 0.026], [0.35, 0.036], [1, 0.038]]);
-      add('skin', varTube([[s * 0.274, 0.862, 0.01], [s * 0.277, 0.82, 0.013], [s * 0.278, 0.778, 0.015]], (t) => [0.0135, palmW(t)], { ref: V(0, 0, 1), tubular: 16, radial: 20 }), 'skin', COL.skin, { part: 'Кисть' });
-      for (let k = 0; k < 4; k++) {
-        const f = finger(s, k);
-        add('skin', varTube([f.base.clone().add(V(0, 0.012, 0)), f.mid, f.tip], (t) => f.r * (1 - 0.22 * t), { tubular: 16, radial: 12 }), 'skin', COL.skin, { part: 'Палец кисти' });
-      }
-      add('skin', varTube([[s * 0.284, 0.852, 0.014], [s * 0.304, 0.818, 0.028], [s * 0.314, 0.79, 0.037], [s * 0.318, 0.768, 0.042]], (t) => 0.0118 - 0.003 * t, { tubular: 16, radial: 12 }), 'skin', COL.skin, { part: 'Большой палец кисти' });
-      // ноги
-      const legR = interp([[0, 0.086], [0.16, 0.08], [0.32, 0.068], [0.48, 0.052], [0.575, 0.055], [0.66, 0.056], [0.8, 0.043], [0.92, 0.032], [1, 0.03]]);
-      add('skin', varTube([[s * 0.088, 0.94, -0.005], [s * 0.093, 0.80, 0.002], [s * 0.092, 0.66, 0.006], [s * 0.089, 0.52, 0.004], [s * 0.088, 0.44, -0.008], [s * 0.087, 0.30, -0.012], [s * 0.085, 0.17, -0.01], [s * 0.084, 0.075, -0.012]], legR, { tubular: 90, radial: 32 }), 'skin', COL.skin, { part: 'Нога' });
-      // стопа
-      const fh = interp([[0, 0.028], [0.2, 0.042], [0.5, 0.034], [0.8, 0.018], [1, 0.012]]);
-      const fw = interp([[0, 0.027], [0.2, 0.032], [0.5, 0.04], [0.8, 0.043], [1, 0.04]]);
-      const foot = varTube([[s * 0.085, 0.042, -0.065], [s * 0.087, 0.045, -0.02], [s * 0.09, 0.04, 0.04], [s * 0.094, 0.028, 0.1], [s * 0.096, 0.02, 0.148]], (t) => [fh(t), fw(t)], { ref: V(0, 1, 0), tubular: 40, radial: 24 });
-      const fp = foot.attributes.position;
-      for (let i = 0; i < fp.count; i++) if (fp.getY(i) < 0.004) fp.setY(i, 0.004);
-      foot.computeVertexNormals();
-      add('skin', foot, 'skin', COL.skin, { part: 'Стопа' });
-    }
   }
 
   // Расположение пальцев кисти (общая функция для кожи и костей)
   function finger(s, k) {
     const L = [0.074, 0.082, 0.077, 0.062][k];
-    const base = V(s * (0.276 + (1.5 - k) * 0.0172), 0.78, 0.014);
-    const tip = V(base.x + s * (1.5 - k) * 0.004, 0.78 - L, 0.022);
+    const base = V(s * (0.276 + (1.5 - k) * 0.0178), 0.78, 0.014);
+    const tip = V(base.x + s * (1.5 - k) * 0.0065, 0.78 - L, 0.022);
     const mid = base.clone().lerp(tip, 0.5).add(V(0, 0, 0.003));
-    return { base, tip, mid, L, r: [0.0084, 0.0088, 0.0082, 0.0072][k] };
+    return { base, tip, mid, L, r: [0.0081, 0.0083, 0.008, 0.007][k] };
   }
 
   // =====================================================================
@@ -906,60 +879,33 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
     return m;
   }
   {
-    const shirt = cloth('#3f6e8c'), shorts = cloth('#2a2f37'), shoe = cloth('#e9e9ea', 0.6), sole = cloth('#3a3d42', 0.9);
+    const shirt = cloth('#3f6e8c'), shorts = cloth('#2f3540'), shoe = cloth('#e9e9ea', 0.62), sole = cloth('#f3f1ec', 0.7), lace = cloth('#c9ccd2', 0.9), sock = cloth('#d9dbdf', 0.95);
+    shirt.vertexColors = shorts.vertexColors = true;
     const put = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 6; clothes.add(mesh); return mesh; };
-    // часть конечности: точки берутся с той же кривой, что и у кожи
-    function limbPart(pts, rf, t0, t1, pad, n = 10, o = {}) {
-      const c = new THREE.CatmullRomCurve3(pts.map((p) => V(...p)));
-      const sub = [];
-      for (let i = 0; i <= n; i++) sub.push(c.getPointAt(t0 + (t1 - t0) * (i / n)));
-      return varTube(sub, (t) => rf(t0 + (t1 - t0) * t) + pad, { caps: false, ...o });
-    }
-    // футболка: туловище от пояса до основания шеи
-    const ringsTop = [];
-    for (let y = 0.972; y <= 1.452; y += 0.008) {
-      const ring = [];
-      const off = 0.007 + 0.005 * smoothstep(1.12, 0.972, y); // чуть свободнее книзу
-      for (let j = 0; j < 72; j++) ring.push(torsoPt((j / 72) * PI * 2, y, off));
-      ringsTop.push(ring);
-    }
-    put(ringSurface(ringsTop), shirt);
-    // шорты: от таза до середины бедра
-    const ringsLow = [];
-    for (let y = 0.762; y <= 0.978; y += 0.008) {
-      const ring = [];
-      for (let j = 0; j < 72; j++) ring.push(torsoPt((j / 72) * PI * 2, y, 0.009));
-      ringsLow.push(ring);
-    }
-    put(ringSurface(ringsLow), shorts);
-    // пояс
-    const belt = [];
-    for (let j = 0; j <= 72; j++) belt.push(torsoPt((j / 72) * PI * 2, 0.965, 0.013));
-    put(varTube(belt.slice(0, 72), 0.009, { closed: true, tubular: 96, radial: 8, caps: false }), shorts);
-
-    const armR = interp([[0, 0.055], [0.1, 0.052], [0.2, 0.046], [0.38, 0.041], [0.5, 0.034], [0.6, 0.038], [0.75, 0.031], [0.95, 0.024], [1, 0.023]]);
-    const legR = interp([[0, 0.086], [0.16, 0.08], [0.32, 0.068], [0.48, 0.052], [0.575, 0.055], [0.66, 0.056], [0.8, 0.043], [0.92, 0.032], [1, 0.03]]);
+    const C = sculpt.cloth;
+    put(C.shirt, shirt); put(C.shorts, shorts);
+    const rib = (pts, ra, rb, ref, k, limb) => { // ra — вдоль края ткани, rb — толщина
+      const g = varTube(pts, () => [ra, rb], { closed: true, tubular: pts.length * 2, radial: 10, caps: false, ref }), n = g.attributes.position.count;
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(k), 3));
+      if (limb) g.setAttribute('aLimb', new THREE.BufferAttribute(new Float32Array(n).fill(limb), 1));
+      put(g, shirt);
+    };
+    rib(C.collar, 0.0062, 0.0036, [0, 1, 0], 0.72, 4);
+    rib(C.hem, 0.005, 0.0022, [0, 1, 0], 0.86, 4);
+    for (const s of SIDES) rib(C.cuff.map((p) => V(p.x * s, p.y, p.z)), 0.005, 0.002, [s * 0.105, -0.994, 0], 0.86, 5);
+    C.shoes.forEach((g) => put(g, shoe)); C.soles.forEach((g) => put(g, sole));
     for (const s of SIDES) {
-      const armPts = [[s * 0.15, 1.415, -0.01], [s * 0.19, 1.40, -0.01], [s * 0.21, 1.32, -0.012], [s * 0.225, 1.20, -0.018], [s * 0.238, 1.10, -0.018], [s * 0.255, 0.98, -0.004], [s * 0.27, 0.875, 0.008], [s * 0.274, 0.855, 0.01]];
-      put(limbPart(armPts, armR, 0, 0.3, 0.011, 12, { tubular: 30, radial: 28 }), shirt); // короткий рукав
-      put(blob(0.069, 0.064, 0.067), shirt).position.set(s * 0.165, 1.405, -0.012);       // плечо
-      const legPts = [[s * 0.088, 0.94, -0.005], [s * 0.093, 0.80, 0.002], [s * 0.092, 0.66, 0.006], [s * 0.089, 0.52, 0.004], [s * 0.088, 0.44, -0.008], [s * 0.087, 0.30, -0.012], [s * 0.085, 0.17, -0.01], [s * 0.084, 0.075, -0.012]];
-      put(limbPart(legPts, legR, 0, 0.36, 0.016, 12, { tubular: 36, radial: 32 }), shorts); // штанина
-      // кеды: чуть больше стопы, с подошвой
-      const fh = interp([[0, 0.032], [0.2, 0.048], [0.5, 0.04], [0.8, 0.024], [1, 0.018]]);
-      const fw = interp([[0, 0.032], [0.2, 0.037], [0.5, 0.045], [0.8, 0.048], [1, 0.045]]);
-      const fpts = [[s * 0.085, 0.046, -0.072], [s * 0.087, 0.049, -0.02], [s * 0.09, 0.044, 0.04], [s * 0.094, 0.032, 0.1], [s * 0.096, 0.024, 0.156]];
-      const shoeGeo = varTube(fpts, (t) => [fh(t), fw(t)], { ref: V(0, 1, 0), tubular: 40, radial: 24 });
-      const sp = shoeGeo.attributes.position;
-      for (let i = 0; i < sp.count; i++) {
-        if (sp.getY(i) < 0.014) sp.setY(i, 0.014);
-        // открытый верх (место для щиколотки)
-        if (sp.getY(i) > 0.075) sp.setY(i, 0.075);
+      const rows = [], n = 5, zr = (i) => 0.026 + i * 0.0145;
+      const at = (x, z, up = 0.0016) => V(s * (0.0905 + x), C.top(0.0905 + x, z) + up, z);
+      for (let i = 0; i < n; i++) for (const q of i < n - 1 ? [-1, 1] : [0]) {
+        const pts = [];
+        for (let j = 0; j <= 8; j++) { const t = j / 8 * 2 - 1; pts.push(at(t * (0.0155 - i * 0.0008), zr(i) + q * t * 0.0066 + (q ? 0.0066 : 0))); }
+        rows.push(varTube(pts, 0.0019, { tubular: 18, radial: 6 }));
       }
-      shoeGeo.computeVertexNormals();
-      put(shoeGeo, shoe);
-      const soleGeo = varTube(fpts.map((p) => [p[0], 0.008, p[2]]), (t) => [0.008, fw(t) + 0.003], { ref: V(0, 1, 0), tubular: 40, radial: 20 });
-      put(soleGeo, sole);
+      for (const q of [-1, 1]) rows.push(varTube([at(0, 0.022), at(q * 0.012, 0.03, 0.006), at(q * 0.021, 0.024, 0.004), at(q * 0.012, 0.017, 0.005), at(0, 0.021)], 0.0017, { tubular: 24, radial: 6 }));
+      put(mergeParts(rows), lace);
+      const ringsSock = C.sock.map((r) => (s > 0 ? r : [...r].reverse()).map((p) => V(p.x * s, p.y, p.z)));
+      put(ringSurface(ringsSock, { capStart: false, capEnd: true }), sock);
     }
   }
   root.add(clothes);

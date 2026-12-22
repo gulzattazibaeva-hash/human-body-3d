@@ -848,5 +848,6 @@ export function initLab(ctx) {
 
   group.visible = false;
   lab.dance = dance;
+  lab.gear = gear.group;
   return lab;
 }

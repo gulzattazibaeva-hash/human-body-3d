@@ -52,7 +52,7 @@ export function fitInside(skins, jobs, tables) {
 
   // настоящая наружная поверхность: без участков, утопленных в соседнюю часть тела
   for (const { P, N } of shells) for (let i = 0; i < P.length; i += 3) {
-    if (P[i + 1] > TOP || inside(P[i] + N[i] * 0.002, P[i + 1] + N[i + 1] * 0.002, P[i + 2] + N[i + 2] * 0.002)) continue;
+    if (P[i + 1] > TOP || P[i + 1] > 1.44 && inside(P[i] + N[i] * 0.002, P[i + 1] + N[i + 1] * 0.002, P[i + 2] + N[i + 2] * 0.002)) continue;
     put(near, nk(Math.floor(P[i] / NEAR), Math.floor(P[i + 1] / NEAR), Math.floor(P[i + 2] / NEAR)), [P[i], P[i + 1], P[i + 2], N[i], N[i + 1], N[i + 2]]);
   }
 

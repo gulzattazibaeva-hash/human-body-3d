@@ -37,9 +37,9 @@ void pzRun(vec3 r, vec3 n) {
   int k = r.x < 0.0 ? 3 : 9;
   float b = mix(0.195, 0.167, smoothstep(0.92, 1.2, y)) - 0.25 * max(0.0, y - 1.31);
   float h = mix(0.008, 0.03, smoothstep(1.15, 1.36, y));
-  float arm = aLimb > 1.5 ? 0.0 : aLimb > 0.5 ? 1.0 : smoothstep(b - h, b + h, ax) * step(y, 1.5);
+  float arm = aLimb > 3.5 ? aLimb - 4.0 : aLimb > 1.5 ? 0.0 : aLimb > 0.5 ? 1.0 : smoothstep(b - h, b + h, ax) * step(y, 1.5);
   float leg = (1.0 - smoothstep(0.8, 0.94, y)) * mix(1.0, smoothstep(0.0, 0.06, ax), smoothstep(0.72, 0.8, y)) * (1.0 - arm);
-  if (aLimb > 2.5) { leg *= 0.35; pzP.y += 0.6 * max(0.0, 0.865 - y); } // низ таза подтянут, чтобы не висел между ног
+  if (aLimb > 2.5 && aLimb < 3.5) { leg *= 0.35; pzP.y += 0.6 * max(0.0, 0.865 - y); } // низ таза подтянут, чтобы не висел между ног
   if (arm > 0.0) {
     pzRot(uPoseQ[k + 2], ${glv(J.wr)} * m, arm * (1.0 - smoothstep(0.863, 0.907, y)));
     pzRot(uPoseQ[k + 1], ${glv(J.el)} * m, arm * (1.0 - smoothstep(1.07, 1.15, y)));
@@ -76,6 +76,7 @@ export function initPose(root) {
   const seen = new WeakSet();
   let patchedRoot = false;
 
+  // 4…5 — доля руки в точке уже посчитана при лепке (sculpt.js);
   // 1 — меш целиком относится к руке, 2 — точно не рука, 3 — таз и туловище, 0 — решает шейдер по точке
   function limbOf(o) {
     const g = o.geometry;
@@ -86,11 +87,18 @@ export function initPose(root) {
     const v = hi < 0.2 ? (b.min.y > 0.7 ? 3 : 2) : lo > 0.08 && (lo + hi) / 2 > 0.16 ? 1 : 0;
     if (v) g.setAttribute('aLimb', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(v), 1));
   }
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + HEAD).replace('#include <project_vertex>', `#include <project_vertex>
+if (uPoseOn > 0.5) { pzRun((modelMatrix * vec4(transformed, 1.0)).xyz, vec3(0.0, 1.0, 0.0)); mvPosition = viewMatrix * vec4(pzP, 1.0); gl_Position = projectionMatrix * mvPosition; }`);
+  };
   function patch(obj) {
     obj.traverse((o) => {
       if (!o.material) return;
       limbOf(o);
       o.frustumCulled = false;
+      if (o.isMesh) o.customDepthMaterial = depth; // тень повторяет позу
       if (seen.has(o.material)) return;
       const m = o.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey();
       seen.add(m);

@@ -24,10 +24,9 @@ def local_imports(code: str) -> str:
 imports = {
     'three': data_url(read('vendor/three/three.module.js')),
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
-    'three/addons/environments/RoomEnvironment.js': data_url(read('vendor/three/RoomEnvironment.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'lab.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'look.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'lab.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -50,7 +49,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'fit', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'lab', 'main']
+order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'look', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'lab', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:

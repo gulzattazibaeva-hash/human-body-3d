@@ -3,12 +3,12 @@
 // =============================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildBody } from './body.js';
 import { DATA, SYSTEMS, FIELD_LABELS } from './data.js';
 import { initQuiz } from './quiz.js';
 import { initLab } from './lab.js';
 import { initPose } from './pose.js';
+import { initLook, initStudio } from './look.js';
 import { initAge, ageInfo, yearsWord, ADULT_AGE } from './age.js';
 
 const $ = (s) => document.querySelector(s);
@@ -34,6 +34,7 @@ const state = {
   clothFade: 1,      // текущая непрозрачность одежды (плавно)
   hr: 72, rr: 13,    // частота сердцебиения и дыхания модели (меняет «Лаборатория»)
   heartK: 1, breathK: 1, // размер сердца и глубина вдоха («Тренировки»)
+  lens: null,        // «рентген‑линза»: какая система видна в круге
   labelFilter: null, // если задано — подписи только для этих структур
 };
 
@@ -73,10 +74,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 0.9;
 const scene = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 50);
 const HOME = { pos: new THREE.Vector3(0, 1.0, 3.45), target: new THREE.Vector3(0, 0.9, 0) };
@@ -90,30 +89,9 @@ controls.maxDistance = 8;
 controls.zoomToCursor = true;
 controls.autoRotateSpeed = 1.2;
 
-scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2420, 0.55));
-const key = new THREE.DirectionalLight(0xfff3e6, 1.6); key.position.set(1.5, 2.6, 2.4); scene.add(key);
-const rim = new THREE.DirectionalLight(0x8fb8ff, 1.3); rim.position.set(-2, 1.8, -2.5); scene.add(rim);
-const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2, 0.6, 1.5); scene.add(fill);
+const studio = initStudio(renderer, scene);
 
-// подиум
-{
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, 'rgba(79,195,247,0.22)'); g.addColorStop(0.45, 'rgba(79,195,247,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.75, 64), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.001;
-  scene.add(disc);
-  for (const [r, o] of [[0.45, 0.35], [0.6, 0.18]]) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.004, 96), new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: o, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002;
-    scene.add(ring);
-  }
-}
-
-let body, structures, lab = null, ager = null, poser = null;
+let body, structures, lab = null, ager = null, poser = null, look = null;
 const meshList = [];
 
 // ---------------- построение ----------------
@@ -124,6 +102,7 @@ setTimeout(() => {
     scene.add(body.root);
     for (const s of structures.values()) for (const m of s.meshes) meshList.push(m);
     ager = initAge(body);
+    look = initLook({ body, structures });
     poser = initPose(body.root);
     buildUI();
     setupAge();
@@ -139,6 +118,7 @@ setTimeout(() => {
 }, 30);
 
 // ---------------- видимость и прозрачность ----------------
+const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
 function structVisible(s) {
   if (state.isolate) return s.id === state.isolate;
   if (state.hidden.has(s.id) || state.labHide.has(s.id)) return false;
@@ -160,14 +140,21 @@ function applyMaterials(s) {
     m.depthWrite = eff > 0.5;
   }
   const vis = s.fade > 0.01 && layerFactor(s) > 0.005;
-  for (const mesh of s.meshes) mesh.visible = vis;
+  const cut = s.lensOnly ? 1 : state.lens && !lensHas(s) ? -1 : 0; // в линзе / только вне линзы / везде
+  for (const m of s.materials) m.userData.lens.value = cut;
+  const cast = vis && !cut && s.fade * layerFactor(s) > 0.5;
+  for (const mesh of s.meshes) { mesh.visible = vis; mesh.castShadow = cast; }
   for (const e of s.extras) { e.visible = vis && state.flow; e.material.opacity = 0.95 * s.fade; }
 }
 function applyVisibilityImmediate() {
   for (const s of structures.values()) { s.target = structVisible(s) ? 1 : 0; s.fade = s.target; applyMaterials(s); }
 }
 function refresh() {
-  for (const s of structures.values()) s.target = structVisible(s) ? 1 : 0;
+  for (const s of structures.values()) {
+    const on = structVisible(s), inLens = !on && lensHas(s) && !state.hidden.has(s.id);
+    if (on || inLens) s.lensOnly = inLens;
+    s.target = on || inLens ? 1 : 0;
+  }
   updateLayerUI();
   const anyVisible = [...structures.values()].some((s) => s.target > 0);
   $('#emptyHint').hidden = anyVisible;
@@ -204,6 +191,7 @@ function setIsolate(id) {
 function ensureVisible(s) {
   if (state.isolate && state.isolate !== s.id) state.isolate = null;
   state.hidden.delete(s.id);
+  if (lensHas(s)) { refresh(); return; }
   if (!s.systems.some((sys) => state.layers[sys])) setLayer(s.systems[0], true);
   else {
     if (s.systems[0] !== 'skin' && state.layers.skin && state.skinOpacity > 0.5) autoXray(s.systems[0]);
@@ -324,23 +312,24 @@ function pick(clientX, clientY) {
   const cand = meshList.filter((m) => {
     if (!m.visible) return false;
     const s = structures.get(m.userData.sid);
+    if (state.lens) return lensHas(s) && s.fade > 0.5;
     return s.fade * layerFactor(s) * m.material.userData.baseOpacity >= 0.5;
   });
   const hit = raycaster.intersectObjects(cand, false)[0];
   return hit ? { id: hit.object.userData.sid, part: hit.object.userData.part } : null;
 }
 canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerleave', () => { pointer = null; setHover(null); });
+canvas.addEventListener('pointerleave', () => { if (!state.lens) pointer = null; setHover(null); });
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; tween = null; });
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || e.button !== 0) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   if (moved < 6 && performance.now() - downAt.t < 600) {
     const h = pick(e.clientX, e.clientY);
-    if (h && !(lab && lab.active)) select(h.id, h.part);
+    if (h && !(lab && lab.active)) select(h.id, h.part, { fly: !state.lens });
   }
   downAt = null;
-  if (e.pointerType === 'touch') { pointer = null; setHover(null); } // на телефоне нет «наведения»
+  if (e.pointerType === 'touch' && !state.lens) { pointer = null; setHover(null); } // на телефоне нет «наведения»
 });
 function setHover(h) {
   const id = h ? h.id : null;
@@ -389,7 +378,7 @@ function sideLabels(items, W, H) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x);
   }
   const mid = (Math.max(0, x0) + Math.min(W, x1)) / 2, cols = { l: [], r: [] };
-  const lg = $('#legend'), top = { l: lg.offsetHeight ? lg.offsetTop + lg.offsetHeight + 16 : 14, r: 14 }; // не поверх пояснения о цвете крови
+  const lg = $('#legend'), top = { l: lg.offsetHeight ? lg.offsetTop + lg.offsetHeight + 16 : 14, r: 62 }; // не поверх пояснения о цвете крови
   const room = (side) => Math.min(W > 560 ? 13 : 8, Math.floor((H - 14 - top[side]) / ROW)); // больше подписей — уже каша из линий
   for (const it of items) {
     it.ok = it.x > 0 && it.x < W && it.y > 0 && it.y < H;
@@ -432,7 +421,7 @@ function updateLabels() {
   for (const s of structures.values()) {
     const L = labelEls.get(s.id);
     if (!L) continue;
-    const show = (state.labelFilter ? state.labelFilter.has(s.id) : (state.labels || s.id === state.selected)) && s.fade > 0.6 && layerFactor(s) > 0.2;
+    const show = (state.labelFilter ? state.labelFilter.has(s.id) : (state.labels || s.id === state.selected)) && s.fade > 0.6 && !s.lensOnly && layerFactor(s) > 0.2;
     if (!show) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
     poser.point(proj.copy(s.anchorPoint)).project(camera);
     if (proj.z > 1) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
@@ -507,8 +496,120 @@ function loop() {
   }
 
   if (lab) lab.update(dt, t, Math.min(1, beat));
+  moveLens(dt);
+  shadows(t);
+  autoQuality(dt); // до отрисовки: смена размера стирает кадр
   renderer.render(scene, camera);
   updateLabels();
+}
+
+// тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее
+let shadowKey = '', shadowAt = 0;
+function shadows(t) {
+  let k = `${ager.age}|${state.lens}|${state.clothFade > 0.5}|${lab && lab.active ? lab.scenario && lab.scenario.id : ''}`;
+  for (const s of structures.values()) if (s.meshes[0].castShadow) k += s.id[0] + s.id.length;
+  if (k !== shadowKey || t - shadowAt > (poser.on ? 0.03 : 0.6)) { shadowKey = k; shadowAt = t; renderer.shadowMap.needsUpdate = true; }
+}
+// если кадров мало, картинка чуть уменьшается в разрешении, чтобы движение осталось плавным
+let slow = 0, fast = 0, ratio = Math.min(window.devicePixelRatio, 2);
+const MAXR = ratio;
+function autoQuality(dt) {
+  if (document.hidden || dt >= 0.1) return;
+  if (dt > 0.042) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); if (dt < 0.019) fast++; }
+  if (slow > 30 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.85); slow = fast = 0; renderer.setPixelRatio(ratio); onResize(); }
+  else if (fast > 600 && ratio < MAXR) { ratio = Math.min(MAXR, ratio * 1.1); slow = fast = 0; renderer.setPixelRatio(ratio); onResize(); }
+}
+
+// ---------------- «рентген‑линза» ----------------
+// круг следует за указателем, внутри него кожа и одежда не рисуются, а нужный слой виден
+const LENS = [['skeleton', 'Кости'], ['muscles', 'Мышцы'], ['organs', 'Органы'], ['circulatory', 'Сосуды'], ['nervous', 'Нервы']];
+const lensAt = { x: 0, y: 0, r: 0 };
+function setLens(sys) {
+  if (sys && !state.lens) {
+    const h = viewH();
+    lensAt.x = stage.clientWidth / 2; lensAt.y = h * 0.36; pointer = null;
+    if (!(lab && lab.active) && !SYSTEMS.every((q) => (q.id === 'skin') === !!state.layers[q.id])) applyLayers(['skin']);
+    toast('Ведите указателем или пальцем по телу: в круге видно, что внутри. Вращать на телефоне — двумя пальцами.');
+  }
+  state.lens = sys;
+  controls.touches.ONE = sys ? -1 : THREE.TOUCH.ROTATE;
+  $('#lensRing').hidden = !sys;
+  $('#lensKinds').hidden = !sys;
+  $('#lensBtn').classList.toggle('on', !!sys);
+  $('#lensBtn').setAttribute('aria-pressed', !!sys);
+  document.querySelectorAll('#lensKinds button').forEach((b) => b.classList.toggle('on', b.dataset.sys === sys));
+  setHover(null);
+  refresh();
+}
+function moveLens(dt) {
+  const W = stage.clientWidth, H = viewH(), tr = state.lens ? Math.min(W, H) * 0.19 : 0;
+  lensAt.r += (tr - lensAt.r) * Math.min(1, dt * 9);
+  if (state.lens && pointer) {
+    const r = canvas.getBoundingClientRect(), k = Math.min(1, dt * 16);
+    lensAt.x += (pointer.x - r.left - lensAt.x) * k; lensAt.y += (pointer.y - r.top - lensAt.y) * k;
+  }
+  look.lens.value.set(lensAt.x * ratio, (H - lensAt.y) * ratio, state.lens ? lensAt.r * ratio : 0);
+  const cut = state.lens ? -1 : 0;
+  for (const m of body.clothMats) m.userData.lens.value = cut;
+  if (state.lens) for (const o of body.clothes.children) o.castShadow = false; else for (const o of body.clothes.children) o.castShadow = state.clothFade > 0.5;
+  if (lab.gear.visible) look.outer(lab.gear, cut);
+  if (state.lens) {
+    const el = $('#lensRing');
+    el.style.width = el.style.height = lensAt.r * 2 + 'px';
+    el.style.transform = `translate(${lensAt.x - lensAt.r}px, ${lensAt.y - lensAt.r}px)`;
+  }
+}
+
+// ---------------- снимки ----------------
+// портрет одной структуры для карточки: рисуем её отдельно и копируем картинку
+const portraitCam = new THREE.PerspectiveCamera(26, 1, 0.005, 20);
+function portrait(s, cv) {
+  ager.flush();
+  const others = scene.children.filter((o) => !o.isLight && o !== body.root && o !== studio.key.target).map((o) => [o, o.visible]);
+  others.forEach(([o]) => (o.visible = false));
+  body.clothes.visible = false;
+  for (const q of structures.values()) { for (const m of q.meshes) { m.visible = q === s; m.castShadow = q === s; } for (const e of q.extras) e.visible = false; }
+  const keep = [...s.materials].map((m) => [m, m.opacity, m.userData.lens.value]);
+  for (const [m] of keep) { m.opacity = m.userData.baseOpacity; m.userData.lens.value = 0; }
+  setHighlight(s, 0);
+  const w = Math.min(cv.width, canvas.width), h = Math.min(cv.height, canvas.height), pr = renderer.getPixelRatio();
+  const c = s.box.getCenter(new THREE.Vector3()), q = s.box.getSize(new THREE.Vector3()), back = s.data.view === 'back' ? -1 : 1;
+  portraitCam.aspect = w / h;
+  const tan = Math.tan(THREE.MathUtils.degToRad(13)), wide = Math.hypot(q.x, q.z * 0.5);
+  portraitCam.position.copy(c).addScaledVector(new THREE.Vector3(0.42 * back, 0.2, back).normalize(), Math.max(q.y / 2 / tan, wide / 2 / tan / portraitCam.aspect) * 1.12 + q.z / 2);
+  portraitCam.lookAt(c); portraitCam.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setViewport(0, 0, w / pr, h / pr); renderer.setScissor(0, 0, w / pr, h / pr); renderer.setScissorTest(true);
+  renderer.render(scene, portraitCam);
+  const x = cv.getContext('2d');
+  x.clearRect(0, 0, cv.width, cv.height);
+  x.drawImage(canvas, 0, canvas.height - h, w, h, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, canvas.width / pr, canvas.height / pr);
+  others.forEach(([o, v]) => (o.visible = v));
+  body.clothes.visible = true;
+  for (const [m, op, l] of keep) { m.opacity = op; m.userData.lens.value = l; }
+  for (const q2 of structures.values()) applyMaterials(q2);
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, camera);
+}
+// «Фото»: сцена на красивом фоне с подписью → файл PNG
+function photo() {
+  const cv = document.createElement('canvas'), k = canvas.width / canvas.clientWidth, W = cv.width = canvas.width, H = cv.height = canvas.height, x = cv.getContext('2d');
+  renderer.render(scene, camera);
+  const g = x.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.62);
+  g.addColorStop(0, '#46536a'); g.addColorStop(0.5, '#222936'); g.addColorStop(1, '#0d1016');
+  x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(canvas, 0, 0);
+  if (state.lens) { x.strokeStyle = '#8fdcff'; x.lineWidth = 3 * k; x.beginPath(); x.arc(lensAt.x * k, lensAt.y * k, lensAt.r * k, 0, 7); x.stroke(); }
+  const title = lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.age} ${yearsWord(ager.age)}`;
+  x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
+  x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
+  cv.toBlob((b) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `human-body-lab-${title.replace(/[^\p{L}\d]+/gu, '-')}.png`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Фото сохранено в «Загрузки».');
+  });
+  stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash');
 }
 
 // панель возраста занимает низ сцены: модель рисуется над ней
@@ -595,6 +696,14 @@ function buildUI() {
   $('#optRotate').onchange = (e) => (controls.autoRotate = e.target.checked);
   document.querySelectorAll('[data-cam]').forEach((b) => (b.onclick = () => camView(b.dataset.cam)));
   $('#resetView').onclick = resetView;
+  for (const [sys, name] of LENS) {
+    const b = document.createElement('button');
+    b.dataset.sys = sys; b.innerHTML = `<span class="dot" style="background:${SYS[sys].color}"></span>${name}`;
+    b.onclick = () => setLens(sys);
+    $('#lensKinds').appendChild(b);
+  }
+  $('#lensBtn').onclick = () => setLens(state.lens ? null : 'skeleton');
+  $('#photoBtn').onclick = photo;
   $('#showHidden').onclick = () => { state.hidden.clear(); refresh(); };
 
   // дерево структур
@@ -679,7 +788,7 @@ function setupSearch() {
 // ---------------- информационная панель ----------------
 function renderInfo() {
   const box = $('#infoBody'), empty = $('#infoEmpty'), panel = $('#info');
-  if (!state.selected) { box.hidden = true; empty.hidden = false; panel.classList.remove('open'); return; }
+  if (!state.selected) { state.portraitOf = null; box.hidden = true; empty.hidden = false; panel.classList.remove('open'); return; }
   const s = structures.get(state.selected), d = s.data;
   const sec = (key, cls = '') => {
     const v = d[key];
@@ -687,8 +796,11 @@ function renderInfo() {
     const body = Array.isArray(v) ? `<ul>${v.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(v)}</p>`;
     return `<div class="info-sec ${cls}"><h5>${FIELD_LABELS[key]}</h5>${body}</div>`;
   };
+  const pic = state.portraitOf !== s.id;
   const related = (d.related || []).filter((r) => structures.has(r));
+  const old = pic ? null : $('#infoPic');
   box.innerHTML = `
+    <div class="info-pic" style="--c:${SYS[s.systems[0]].color}"><canvas id="infoPic" width="640" height="380" role="img" aria-label="${esc(d.name)}: отдельное изображение"></canvas></div>
     <div class="info-head">
       <div><h2>${esc(d.name)}</h2>${d.latin ? `<div class="latin">${esc(d.latin)}</div>` : ''}</div>
       <button class="close-btn" id="infoClose" title="Закрыть (Esc)">✕</button>
@@ -705,6 +817,7 @@ function renderInfo() {
     ${sec('facts', 'fact')}${sec('size')}${sec('failure')}
     <p class="disclaimer">Образовательная информация. Модель процедурная и упрощённая: формы и пропорции переданы схематично. Не является медицинской консультацией.</p>`;
   box.hidden = false; empty.hidden = true; panel.classList.add('open');
+  if (old) $('#infoPic').replaceWith(old); else { portrait(s, $('#infoPic')); state.portraitOf = s.id; }
   box.scrollTop = 0; panel.scrollTop = 0;
   $('#infoClose').onclick = () => select(null);
   $('#actFocus').onclick = () => focusOn(s);
@@ -730,6 +843,7 @@ function toast(msg) {
 }
 function switchView(name) {
   if (name === 'lab' && !lab) return; // модель ещё строится
+  if (state.lens) setLens(null);
   const viewId = name === 'lab' ? 'atlas' : name;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === viewId));
@@ -763,4 +877,4 @@ initQuiz($('#quiz'), {
 });
 
 // для отладки и автоматической проверки
-window.HB = { state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { interp, smoothstep } from './geometry.js';
 
 export const ADULT_AGE = 30;
+export const WORN = { value: 0 }; // 1 — надет костюм: кожу под ним не рисуем, чтобы она не проступала на сгибах
 
 // ---------------- возрастные кривые ----------------
 const A = [1, 3, 6, 10, 14, 18, 30, 50, 70, 85, 100];
@@ -150,13 +151,14 @@ if (vRest.y > uHatY) discard;
 }
 function patchSkin(mat, uniforms) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby;
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uWorn = WORN;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vRest;
+uniform float uWorn;
 uniform float uOld, uBaby;
 float ahash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float anoise(vec3 x) {
@@ -191,6 +193,7 @@ float wrinkle(vec3 p) {
   return clamp(w, 0.0, 1.3);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+if (uWorn > 0.5 && vRest.y < 1.472 && vRest.y > 0.08 && !(vRest.y < 0.892 && abs(vRest.x) > 0.2)) discard;
 float wr = uOld > 0.01 ? wrinkle(vRest) * smoothstep(0.0, 0.9, uOld) : 0.0;
 {
   // седые брови
@@ -202,8 +205,8 @@ float wr = uOld > 0.01 ? wrinkle(vRest) * smoothstep(0.0, 0.9, uOld) : 0.0;
   float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g) * vec3(1.12, 1.0, 0.88), uOld * 0.28 * (1.0 - brow));
   float spot = smoothstep(0.74, 0.82, anoise(vRest * 85.0)) * smoothstep(0.45, 0.65, anoise(vRest * 14.0 + 3.0));
-  diffuseColor.rgb *= 1.0 - 0.28 * spot * smoothstep(0.45, 1.0, uOld);
-  diffuseColor.rgb *= 1.0 - 0.34 * min(wr, 1.0);
+  diffuseColor.rgb *= 1.0 - 0.13 * spot * smoothstep(0.45, 1.0, uOld);
+  diffuseColor.rgb *= 1.0 - 0.26 * min(wr, 1.0);
 }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (uOld > 0.01) {
