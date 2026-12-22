@@ -21,12 +21,18 @@ def local_imports(code: str) -> str:
     # './geometry.js' -> 'hb/geometry.js' (имя из importmap)
     return re.sub(r"from '\./([\w-]+\.js)'", r"from 'hb/\1'", code)
 
+# Прозрачный и непрозрачный вариант материала — один и тот же шейдер: видеокарте
+# не нужно готовить его дважды, и при включении слоёв нет задержки.
+OPAQUE = 'opaque: material.transparent === false && material.blending === NormalBlending,'
+three = read('vendor/three/three.module.js')
+assert three.count(OPAQUE) == 1, 'three.js изменился: проверьте OPAQUE'
+three = three.replace(OPAQUE, 'opaque: false,')
 imports = {
-    'three': data_url(read('vendor/three/three.module.js')),
+    'three': data_url(three),
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'look.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'lab.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'look.js', 'perf.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'lab.js', 'settings.js', 'cat.js', 'zoo.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -49,7 +55,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'look', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'lab', 'main']
+order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'look', 'perf', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'extra', 'lab', 'settings', 'cat', 'zoo', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:

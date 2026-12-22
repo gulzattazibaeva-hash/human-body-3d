@@ -70,7 +70,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
       g.setAttribute('position', src.geometry.attributes.position.clone());
       g.setAttribute('normal', src.geometry.attributes.normal.clone());
       if (src.geometry.attributes.aLimb) g.setAttribute('aLimb', src.geometry.attributes.aLimb);
-      if (src.geometry.index) g.setIndex(src.geometry.index.clone());
+      if (src.geometry.index) g.setIndex((src.geometry.userData.fullIndex || src.geometry.index).clone());
       g.applyMatrix4(src.matrixWorld);
       const a = g.attributes.position.array, n = g.attributes.normal.array;
       for (let i = 0; i < a.length; i++) a[i] += n[i] * (part === 3 ? 0.0035 : PAD);
@@ -159,6 +159,12 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
       lathe([[1.1, 0], [1.12, h * 0.3], [1.02, h * 0.8], [0.85, h], [0.5, h * 0.97], [0, h * 0.9]], m);
       lathe([[1.1, 0.008], [1.62, 0.004], [1.66, 0.008], [1.1, 0.002]], m);
       lathe([[1.115, 0.006], [1.135, h * 0.24]], std('#f4f1ea'));
+    },
+    santa() {
+      const m = std('#c3201f', { roughness: 0.9 }), w = std('#ffffff', { roughness: 1 }), h = H();
+      lathe([[1.12, 0.004], [1.14, h * 0.5], [1.0, h * 0.95], [0.72, h * 1.3], [0.42, h * 1.6], [0.16, h * 1.8], [0, h * 1.84]], m);
+      lathe([[1.1, -0.006], [1.25, 0.002], [1.29, 0.016], [1.25, 0.03], [1.1, 0.036]], w);
+      put(new THREE.SphereGeometry(0.024, 20, 14), w, 0, Y0 + h * 1.88, head.cz);
     },
     papakha() {
       const m = std('#2a2522', { roughness: 1 }), h = H() + 0.05;

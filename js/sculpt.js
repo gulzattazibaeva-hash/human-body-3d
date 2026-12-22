@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import { interp, smoothstep } from './geometry.js';
 
-const smin = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const smax = (a, b, k) => -smin(-a, -b, k);
+export const smin = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
+export const smax = (a, b, k) => -smin(-a, -b, k);
 
-function ell(x, y, z, cx, cy, cz, rx, ry, rz) {
+export function ell(x, y, z, cx, cy, cz, rx, ry, rz) {
   const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz;
   const k0 = Math.sqrt(a * a + b * b + c * c);
   if (k0 < 1e-4) return -Math.min(rx, ry, rz);
@@ -19,7 +19,7 @@ function ell(x, y, z, cx, cy, cz, rx, ry, rz) {
   return k0 * (k0 - 1) / Math.sqrt(d * d + e * e + f * f);
 }
 // цепочка точек [x, y, z, радиус]
-function chain(pts) {
+export function chain(pts) {
   const n = pts.length - 1, S = [];
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
@@ -59,7 +59,7 @@ function limb(pts, rf) {
 
 // ---------------- сетка: surface nets на разреженной решётке ----------------
 // box: [x0,y0,z0, x1,y1,z1]; cut — грани коробки, где поверхность обрывается ровно по плоскости
-function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, stop = null } = {}) {
+export function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, stop = null } = {}) {
   const nx = Math.round((box[3] - box[0]) / h), ny = Math.round((box[4] - box[1]) / h), nz = Math.round((box[5] - box[2]) / h);
   const X = nx + 1, Y = ny + 1, Z = nz + 1, F = new Float32Array(X * Y * Z).fill(NaN);
   const at = (i, j, k) => (k * Y + j) * X + i;
@@ -117,7 +117,7 @@ function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, stop = n
 }
 
 // половина → геометрия стороны s (s = 0 — обе половины вместе)
-function toGeo(m, s, faces = m.idx, extra = {}) {
+export function toGeo(m, s, faces = m.idx, extra = {}) {
   const used = new Map(), P = [], N = [], ex = Object.fromEntries(Object.keys(extra).map((k) => [k, []])), idx = [];
   const put = (sg) => {
     used.clear();

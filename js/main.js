@@ -9,7 +9,10 @@ import { initQuiz } from './quiz.js';
 import { initLab } from './lab.js';
 import { initPose } from './pose.js';
 import { initLook, initStudio } from './look.js';
-import { initAge, ageInfo, yearsWord, ADULT_AGE } from './age.js';
+import { initPerf, initLimiter, settings, wantAA } from './perf.js';
+import { initSettings } from './settings.js';
+import { initZoo } from './zoo.js';
+import { initAge, ageInfo, yearsWord, ADULT_AGE, WORN } from './age.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -70,8 +73,8 @@ function updateClothes(dt) {
 // ---------------- рендерер и сцена ----------------
 const canvas = $('#canvas');
 const stage = $('#stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: wantAA(), alpha: true, powerPreference: 'high-performance' });
+renderer.debug.checkShaderErrors = false; // проверка заставляет ждать видеокарту
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
@@ -90,7 +93,13 @@ controls.zoomToCursor = true;
 controls.autoRotateSpeed = 1.2;
 
 const studio = initStudio(renderer, scene);
+const perf = initPerf({ renderer, scene, studio }), limiter = initLimiter();
+// сцена рисуется заново, только когда в ней что-то меняется: меньше греется телефон и садится батарея
+let awake = 0;
+const wake = (ms = 900) => { awake = Math.max(awake, performance.now() + ms); };
+for (const e of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => wake(1400), { passive: true, capture: true });
 
+let zoo = null, extras = null;
 let body, structures, lab = null, ager = null, poser = null, look = null;
 const meshList = [];
 
@@ -104,11 +113,17 @@ setTimeout(() => {
     ager = initAge(body);
     look = initLook({ body, structures });
     poser = initPose(body.root);
+    perf.setHem(new THREE.Box3().setFromObject(body.clothes.children[1]).min.y);
+    perf.add(body.root, { skin: structures.get('skin').meshes });
     buildUI();
     setupAge();
-    lab = initLab({ body, poser, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView });
+    lab = initLab({ body, poser, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
+    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake });
+    perf.onResize = onResize;
+    perf.onLevel = (L) => zoo.setLevel(L);
+    perf.setQuality(settings.q);
+    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, onDev });
     applyVisibilityImmediate();
-    $('#loading').classList.add('done');
     onResize();
     requestAnimationFrame(loop);
   } catch (err) {
@@ -150,6 +165,7 @@ function applyVisibilityImmediate() {
   for (const s of structures.values()) { s.target = structVisible(s) ? 1 : 0; s.fade = s.target; applyMaterials(s); }
 }
 function refresh() {
+  wake();
   for (const s of structures.values()) {
     const on = structVisible(s), inLens = !on && lensHas(s) && !state.hidden.has(s.id);
     if (on || inLens) s.lensOnly = inLens;
@@ -318,14 +334,14 @@ function pick(clientX, clientY) {
   const hit = raycaster.intersectObjects(cand, false)[0];
   return hit ? { id: hit.object.userData.sid, part: hit.object.userData.part } : null;
 }
-canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY, fresh: true }; });
 canvas.addEventListener('pointerleave', () => { if (!state.lens) pointer = null; setHover(null); });
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; tween = null; });
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || e.button !== 0) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   if (moved < 6 && performance.now() - downAt.t < 600) {
-    const h = pick(e.clientX, e.clientY);
+    const h = zoo.active ? null : pick(e.clientX, e.clientY);
     if (h && !(lab && lab.active)) select(h.id, h.part, { fly: !state.lens });
   }
   downAt = null;
@@ -451,11 +467,23 @@ function updateLabels() {
 // ---------------- главный цикл ----------------
 const clock = new THREE.Clock();
 let heartPh = 0, breathPh = 0;
-let lastPick = 0;
-function loop() {
+let lastPick = 0, tt = 0;
+let lastDraw = 0, opened = false;
+const camWas = new THREE.Matrix4();
+const LIVE = ['heart', 'lungR', 'lungL', 'diaphragm', 'bronchi'];
+function busy(now) {
+  if (now < awake || perf.pending || tween || state.lens || state.selected || state.hovered || poser.on || (lab && lab.active) || zoo.active || extras.active) return true;
+  if (state.life && LIVE.some((id) => structures.get(id).fade > 0.01)) return true;
+  if (state.flow && [...structures.values()].some((s) => s.extras.length && s.fade > 0.01)) return true;
+  for (const s of structures.values()) if (s.fade !== s.target) return true;
+  return state.clothFade !== clothTarget();
+}
+function loop(now = performance.now()) {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.1);
-  const t = clock.elapsedTime;
+  if (!limiter.ready(now) || !$('#atlas').classList.contains('active')) return;
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.1) * extras.speed;
+  tt += dt;
+  const t = tt;
 
   if (tween) {
     const k = Math.min(1, (performance.now() - tween.start) / tween.dur);
@@ -465,6 +493,20 @@ function loop() {
     if (k >= 1) tween = null;
   }
   controls.update();
+  camera.updateMatrixWorld();
+  const moved = !camWas.equals(camera.matrixWorld);
+  camWas.copy(camera.matrixWorld);
+  if (!moved && !busy(now) && !(pointer && pointer.fresh)) { lastDraw = 0; limiter.count(false); return; }
+  limiter.count(true);
+  extras.update(dt, t);
+  if (zoo.active) {
+    zoo.update(dt, t);
+    if (!perf.gate(camera)) { lastDraw = 0; return; }
+    perf.adapt(raw, lastDraw); lastDraw = 1;
+    renderer.render(scene, camera);
+    zoo.labels();
+    return;
+  }
 
   for (const s of structures.values()) {
     if (s.fade !== s.target) {
@@ -488,8 +530,8 @@ function loop() {
 
   if (state.selected) setHighlight(structures.get(state.selected), 0.2 + 0.1 * Math.sin(t * 4));
   if (poser.on) { if (state.hovered) setHover(null); } // танцора указателем не поймать
-  else if (pointer && !downAt && t - lastPick > 0.05) {
-    lastPick = t;
+  else if (pointer && !downAt && (pointer.fresh || moved) && now - lastPick > 60) {
+    lastPick = now; pointer.fresh = false;
     const h = pick(pointer.x, pointer.y);
     setHover(h);
     if (h && h.id !== state.selected) setHighlight(structures.get(h.id), 0.18);
@@ -497,10 +539,14 @@ function loop() {
 
   if (lab) lab.update(dt, t, Math.min(1, beat));
   moveLens(dt);
-  shadows(t);
-  autoQuality(dt); // до отрисовки: смена размера стирает кадр
+  const hy = Math.max(0, Math.min(1.75, camera.position.y));
+  perf.pick(Math.hypot(camera.position.x, camera.position.y - hy, camera.position.z) - 0.12, WORN.value ? 'gear' : state.clothFade > 0.999 && body.clothes.visible && !(lab.gear.visible) ? 'cloth' : '');
+  if (!perf.gate(camera)) { lastDraw = 0; return; }
+  if (perf.L.shadow) shadows(t);
+  perf.adapt(raw, lastDraw); lastDraw = 1; // до отрисовки: смена размера стирает кадр
   renderer.render(scene, camera);
   updateLabels();
+  if (!opened) { opened = true; $('#loading').classList.add('done'); }
 }
 
 // тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее
@@ -508,18 +554,8 @@ let shadowKey = '', shadowAt = 0;
 function shadows(t) {
   let k = `${ager.age}|${state.lens}|${state.clothFade > 0.5}|${lab && lab.active ? lab.scenario && lab.scenario.id : ''}`;
   for (const s of structures.values()) if (s.meshes[0].castShadow) k += s.id[0] + s.id.length;
-  if (k !== shadowKey || t - shadowAt > (poser.on ? 0.03 : 0.6)) { shadowKey = k; shadowAt = t; renderer.shadowMap.needsUpdate = true; }
+  if (k !== shadowKey || t - shadowAt > (poser.on ? (perf.level === 'high' ? 0.03 : 0.06) : 0.6)) { shadowKey = k; shadowAt = t; renderer.shadowMap.needsUpdate = true; }
 }
-// если кадров мало, картинка чуть уменьшается в разрешении, чтобы движение осталось плавным
-let slow = 0, fast = 0, ratio = Math.min(window.devicePixelRatio, 2);
-const MAXR = ratio;
-function autoQuality(dt) {
-  if (document.hidden || dt >= 0.1) return;
-  if (dt > 0.042) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); if (dt < 0.019) fast++; }
-  if (slow > 30 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.85); slow = fast = 0; renderer.setPixelRatio(ratio); onResize(); }
-  else if (fast > 600 && ratio < MAXR) { ratio = Math.min(MAXR, ratio * 1.1); slow = fast = 0; renderer.setPixelRatio(ratio); onResize(); }
-}
-
 // ---------------- «рентген‑линза» ----------------
 // круг следует за указателем, внутри него кожа и одежда не рисуются, а нужный слой виден
 const LENS = [['skeleton', 'Кости'], ['muscles', 'Мышцы'], ['organs', 'Органы'], ['circulatory', 'Сосуды'], ['nervous', 'Нервы']];
@@ -548,7 +584,7 @@ function moveLens(dt) {
     const r = canvas.getBoundingClientRect(), k = Math.min(1, dt * 16);
     lensAt.x += (pointer.x - r.left - lensAt.x) * k; lensAt.y += (pointer.y - r.top - lensAt.y) * k;
   }
-  look.lens.value.set(lensAt.x * ratio, (H - lensAt.y) * ratio, state.lens ? lensAt.r * ratio : 0);
+  look.lens.value.set(lensAt.x * perf.ratio, (H - lensAt.y) * perf.ratio, state.lens ? lensAt.r * perf.ratio : 0);
   const cut = state.lens ? -1 : 0;
   for (const m of body.clothMats) m.userData.lens.value = cut;
   if (state.lens) for (const o of body.clothes.children) o.castShadow = false; else for (const o of body.clothes.children) o.castShadow = state.clothFade > 0.5;
@@ -601,7 +637,7 @@ function photo() {
   g.addColorStop(0, '#46536a'); g.addColorStop(0.5, '#222936'); g.addColorStop(1, '#0d1016');
   x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(canvas, 0, 0);
   if (state.lens) { x.strokeStyle = '#8fdcff'; x.lineWidth = 3 * k; x.beginPath(); x.arc(lensAt.x * k, lensAt.y * k, lensAt.r * k, 0, 7); x.stroke(); }
-  const title = lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.age} ${yearsWord(ager.age)}`;
+  const title = zoo.active ? 'Кот' : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.age} ${yearsWord(ager.age)}`;
   x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
   x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
   cv.toBlob((b) => {
@@ -622,6 +658,7 @@ function onResize() {
   if (!w || !h) return;
   canvas.style.height = h + 'px';
   renderer.setSize(w, h, false);
+  wake();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -843,14 +880,18 @@ function toast(msg) {
 }
 function switchView(name) {
   if (name === 'lab' && !lab) return; // модель ещё строится
+  if (name === 'zoo' && !(zoo && settings.dev)) return;
   if (state.lens) setLens(null);
-  const viewId = name === 'lab' ? 'atlas' : name;
+  const viewId = name === 'lab' || name === 'zoo' ? 'atlas' : name;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === viewId));
   if (lab) {
+    if (zoo.active && name !== 'zoo') { zoo.exit(); resetView(); }
     if (name === 'lab') { select(null); state.isolate = null; closeLeftOnMobile(); lab.enter(); }
     else if (lab.active) lab.exit();
+    if (name === 'zoo') { select(null); state.isolate = null; closeLeftOnMobile(); zoo.enter(); }
   }
+  wake();
   if (viewId === 'atlas') requestAnimationFrame(onResize);
 }
 // включить набор слоёв (как «быстрые режимы»)
@@ -860,13 +901,20 @@ function applyLayers(on, skin = 1, muscle = 1) {
   setSkinOpacity(skin); setMuscleOpacity(muscle);
   refresh();
 }
+// режим разработчика: новые танцы и болезни в лаборатории и вкладка с котом
+function onDev(on) {
+  $('#zooTab').hidden = !on;
+  document.body.classList.toggle('dev', on);
+  if (!on && zoo.active) switchView('atlas');
+  lab.setDev(on);
+}
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
 $('#toggleLeft').onclick = () => $('#left').classList.toggle('open');
 function closeLeftOnMobile() { $('#left').classList.remove('open'); }
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
-  if (!$('#atlas').classList.contains('active') || (lab && lab.active)) return;
+  if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { if (state.isolate) setIsolate(null); else select(null); }
   else if (e.key === 'r' || e.key === 'к') resetView();
   else if ((e.key === 'f' || e.key === 'а') && state.selected) focusOn(structures.get(state.selected));
@@ -877,4 +925,4 @@ initQuiz($('#quiz'), {
 });
 
 // для отладки и автоматической проверки
-window.HB = { setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

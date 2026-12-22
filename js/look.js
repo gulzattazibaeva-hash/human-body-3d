@@ -63,6 +63,7 @@ const TEX = {
 };
 const cache = {};
 const tex = (k) => (cache[k] ||= TEX[k]());
+export const setAniso = (n) => { for (const t of Object.values(cache)) if (t.anisotropy !== n) { t.anisotropy = n; t.needsUpdate = true; } };
 
 // ---------------- общие части шейдера ----------------
 const FRAG = `
@@ -71,7 +72,11 @@ uniform sampler2D uDet; uniform float uDetS, uDetB;
 uniform vec3 uLens; uniform float uLensMe;
 vec4 dt = vec4(0.0); vec2 dSlope = vec2(0.0);
 void detailAt() {
-#ifdef DET_UV
+#if defined(LITE) && !defined(DET_UV)
+  // простая графика: один рисунок с главной стороны, без рельефа
+  vec3 w = abs(vDN); vec3 p = vDP * uDetS;
+  dt = texture2D(uDet, w.x > w.y && w.x > w.z ? p.zy : w.y > w.z ? p.xz : p.xy);
+#elif defined(DET_UV)
   vec4 a = texture2D(uDet, vDU * vec2(1.0, 3.0));
   vec2 g = (a.xy - 0.502) * vec2(1.0, 3.0);
   dSlope = uDetB * vec2(dot(g, dFdx(vDU)), dot(g, dFdy(vDU)));
@@ -86,6 +91,9 @@ void detailAt() {
 #endif
 }
 vec3 bumpN(vec3 n, float fd) {
+#ifdef LITE
+  return n;
+#endif
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * fd;
   return normalize(abs(det) * n - sign(det) * (dSlope.x * r1 + dSlope.y * r2));
@@ -125,6 +133,7 @@ const lens = { value: new THREE.Vector3(-1e4, -1e4, 0) };
 export function dress(m, kind) {
   if (!m || m.userData.lens) return;
   m.userData.lens = { value: 0 };
+  m.forceSinglePass = true; // прозрачное двустороннее — за один проход, а не за два
   const own = KIND[kind] ? kind : null, [t, size, bump, code] = KIND[own || 'plain'];
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
   const U = own ? { uDet: { value: tex(t) }, uDetS: { value: size ? 1 / size : 1 }, uDetB: { value: bump } } : {};
@@ -186,7 +195,7 @@ export function initStudio(renderer, scene) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.7, 72), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.25, depthWrite: false }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.002; floor.receiveShadow = true; floor.renderOrder = -2;
   scene.add(floor);
-  return { floor, key };
+  return { floor, key, extra: [rim2, fill] };
 }
 
 // ---------------- применить ко всем структурам ----------------

@@ -7,6 +7,7 @@
 // =============================================================
 import * as THREE from 'three';
 import { DISEASES } from './diseases.js';
+import { DEV_DANCES, DEV_DISEASES } from './extra.js';
 import { TRAININGS, STAGES, STAGE_K, STOP_SIGNS } from './training.js';
 import { JOBS } from './jobs.js';
 import { initGear } from './gear.js';
@@ -246,7 +247,7 @@ export function initLab(ctx) {
   const { scene, camera, structures, state, panel, stage, esc } = ctx;
   const $ = (s) => document.querySelector(s);
   const atlas = $('#atlas');
-  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS, ...JOBS, ...DANCES].map((s) => [s.id, s]));
+  const SC = Object.fromEntries([...SCENARIOS, ...DISEASES, ...TRAININGS, ...JOBS, ...DANCES, ...DEV_DISEASES, ...DEV_DANCES].map((s) => [s.id, s]));
   const LISTS = { injury: SCENARIOS, disease: DISEASES, training: TRAININGS, job: JOBS, dance: DANCES };
   const air = initAir({ scene, structures });
   const gear = initGear({ scene, structures, body: ctx.body, state });
@@ -282,6 +283,7 @@ export function initLab(ctx) {
   }
   function buildSpots(sc) {
     clearSpots();
+    ctx.perf.full(); // точку на коже ищем по полной сетке
     for (const sp of sc.spots || []) {
       const { p, n } = surfacePoint(sp);
       const mk = (tex) => new THREE.MeshBasicMaterial({ map: tex, color: sc.color, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
@@ -408,7 +410,7 @@ export function initLab(ctx) {
     if (dance.mix && dance.beat > dance.until) nextDance();
   }
   function nextDance() { // «нон-стоп» и «случайный»: любой другой танец
-    const rest = DANCES.filter((d) => d !== lab.scenario), top = panel.scrollTop;
+    const rest = LISTS.dance.filter((d) => d !== lab.scenario), top = panel.scrollTop;
     applyScenario(rest[Math.floor(Math.random() * rest.length)], { fly: false });
     panel.scrollTop = top;
   }
@@ -454,10 +456,11 @@ export function initLab(ctx) {
   }
   function dressUp() {
     const sc = lab.scenario;
-    if (isDance()) { gear.wear(sc.look); poser.patch(gear.group); return; }
+    if (isDance()) { gear.wear(sc.look); poser.patch(gear.group); ctx.perf.add(gear.group); return; }
     if (!isJob()) { gear.wear(null); return; }
     const e = EFFECTS[sc.id], bare = lab.effort && !lab.guard;
     gear.wear(sc.look, { mask: lab.effort && lab.guard ? e.mask : null, noHat: bare && e.bare.noHat });
+    ctx.perf.add(gear.group);
   }
   function setMoment(effort, guard) {
     Object.assign(lab, { effort, guard });
@@ -781,6 +784,13 @@ export function initLab(ctx) {
     group.visible = true;
     applyScenario(lab.scenario || SCENARIOS[0]);
   };
+  lab.setDev = (on) => {
+    LISTS.dance = on ? [...DANCES, ...DEV_DANCES] : DANCES;
+    LISTS.disease = on ? [...DISEASES, ...DEV_DISEASES] : DISEASES;
+    if (!lab.scenario) return;
+    if (!on && !LISTS[kindOf(lab.scenario)].includes(lab.scenario)) { if (lab.active) applyScenario(SCENARIOS[0]); else lab.scenario = null; } else if (lab.active) render();
+  };
+  lab.open = (id) => { lab.mode = 'stable'; applyScenario(SC[id]); };
   lab.exit = () => {
     if (!lab.active) return;
     lab.active = false;

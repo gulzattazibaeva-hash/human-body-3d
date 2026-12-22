@@ -881,7 +881,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
   {
     const shirt = cloth('#3f6e8c'), shorts = cloth('#2f3540'), shoe = cloth('#e9e9ea', 0.62), sole = cloth('#f3f1ec', 0.7), lace = cloth('#c9ccd2', 0.9), sock = cloth('#d9dbdf', 0.95);
     shirt.vertexColors = shorts.vertexColors = true;
-    const put = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 6; clothes.add(mesh); return mesh; };
+    const put = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 4; clothes.add(mesh); return mesh; };
     const C = sculpt.cloth;
     put(C.shirt, shirt); put(C.shorts, shorts);
     const rib = (pts, ra, rb, ref, k, limb) => { // ra — вдоль края ткани, rb — толщина

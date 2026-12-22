@@ -35,6 +35,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-view="atlas" role="tab">3D‑атлас</button>
       <button class="tab lab-tab" data-view="lab" role="tab"><span class="t-long">Лаборатория</span><span class="t-short">Лаб</span></button>
+      <button id="zooTab" class="tab zoo-tab" data-view="zoo" role="tab" hidden>Кот</button>
       <button class="tab" data-view="quiz" role="tab"><span class="t-long">Проверь свои знания</span><span class="t-short">Викторина</span></button>
     </nav>
     <div class="search">
@@ -93,9 +94,13 @@
         <div class="row">
           <button id="lensBtn" class="tool" aria-pressed="false" title="Водите кругом по телу и смотрите, что внутри"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/></svg><span>Рентген‑линза</span></button>
           <button id="photoBtn" class="tool" title="Сохранить картинку" aria-label="Сделать фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+          <button id="devBtn" class="tool dev" title="Режим разработчика" hidden>DEV</button>
+          <button id="setBtn" class="tool" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
         </div>
         <div id="lensKinds" class="lens-kinds" hidden></div>
       </div>
+      <div id="gpuNote" class="gpu-note" hidden>Готовлю картинку…</div>
+      <div id="fpsMeter" class="fps-meter" hidden></div>
       <div id="tooltip" class="tooltip" hidden></div>
       <div id="isoBanner" class="iso-banner" hidden></div>
       <div id="emptyHint" class="empty-hint" hidden>Все слои скрыты. Включите слой слева или нажмите «Показать всё».</div>
@@ -137,6 +142,7 @@
       <div id="infoBody" hidden></div>
     </aside>
     <aside id="labInfo" class="panel lab-panel" aria-live="polite"></aside>
+    <aside id="zooInfo" class="panel lab-panel" aria-live="polite"></aside>
   </main>
 
   <section id="quiz" class="view quiz-view"></section>
