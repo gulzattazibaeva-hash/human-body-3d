@@ -126,6 +126,7 @@ setTimeout(() => {
     perf.onLevel = (L) => zoo.setLevel(L);
     perf.setQuality(settings.q);
     extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { zoo.choose(k); switchView('zoo'); }, onDev });
+    lab.intro(true); introCam();
     applyVisibilityImmediate();
     onResize();
     requestAnimationFrame(loop);
@@ -134,6 +135,25 @@ setTimeout(() => {
     $('#loading').innerHTML = `<p style="color:#f87171">Ошибка построения модели: ${esc(err.message)}</p>`;
   }
 }, 30);
+
+// ---------------- заставка: танцор и кнопка «Начать» ----------------
+document.body.classList.add('intro-on');
+const introOn = () => document.body.classList.contains('intro-on');
+const introRest = [$('.topbar'), $('#left'), $('#info'), $('#labInfo')]; // пока открыта заставка, сюда не попасть и с клавиатуры
+introRest.forEach((el) => (el.inert = true));
+function introCam() { // на широком экране танцор справа от текста, на телефоне — над ним
+  const tall = stage.clientWidth < stage.clientHeight, x = tall ? 0 : -0.72, y = tall ? 0.5 : 0.92, d = tall ? 5.4 : 4.1;
+  tween = null; controls.target.set(x, y, 0); camera.position.set(x + 0.5, y + 0.25, d); controls.update();
+}
+function start() {
+  if (!introOn() || !lab) return;
+  document.body.classList.remove('intro-on');
+  introRest.forEach((el) => (el.inert = false));
+  controls.enabled = true;
+  lab.intro(false); onResize(); wake(2000);
+}
+controls.enabled = false;
+$('#introStart').onclick = start;
 
 // ---------------- видимость и прозрачность ----------------
 const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
@@ -554,7 +574,7 @@ function loop(now = performance.now()) {
   perf.adapt(raw, lastDraw); lastDraw = 1; // до отрисовки: смена размера стирает кадр
   renderer.render(scene, camera);
   updateLabels();
-  if (!opened) { opened = true; $('#loading').classList.add('done'); }
+  if (!opened) { opened = true; $('#loading').classList.add('done'); if (introOn()) $('#introStart').focus({ preventScroll: true }); }
 }
 
 // тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее
@@ -671,6 +691,7 @@ function onResize() {
   wake();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (lab && introOn()) introCam();
 }
 window.addEventListener('resize', onResize);
 { const ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe($('#ageBar')); }
@@ -945,7 +966,7 @@ $('#toggleLeft').onclick = () => $('#left').classList.toggle('open');
 function closeLeftOnMobile() { $('#left').classList.remove('open'); }
 
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || introOn()) return;
   if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { if (state.isolate) setIsolate(null); else select(null); }
   else if (e.key === 'r' || e.key === 'к') resetView();
@@ -957,4 +978,4 @@ initQuiz($('#quiz'), {
 });
 
 // для отладки и автоматической проверки
-window.HB = { perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { start, perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

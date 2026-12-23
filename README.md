@@ -9,6 +9,9 @@
 **Скачать программу для Windows:** раздел [Releases](https://github.com/gulzattazibaeva-hash/human-body-3d/releases) → `HumanBody3D.exe`
 **Android:** там же → `HumanBody3D.apk` (приложение собирается автоматически, папка `android/`)
 
+
+При входе открывается заставка: танцующий 3D-человек, «Создано Дияром» и кнопка «Начать».
+
 ## Запуск (сервер не нужен)
 
 1. Откройте папку проекта в Проводнике Windows.

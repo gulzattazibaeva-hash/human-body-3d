@@ -404,7 +404,7 @@ export function initLab(ctx) {
   const rate = () => music.song ? music.songRate(lab.scenario.bpm) : lab.scenario.bpm / 60 * TEMPO[dance.tempo][1];
   function startDance(sc) {
     music.setSpeed(TEMPO[dance.tempo][1]);
-    if (!dance.paused) music.play(sc.id, 0);
+    if (!dance.paused && !lab.quiet) music.play(sc.id, 0);
     dance.beat = music.song ? music.songBeat(sc.bpm) : 0; dance.until = dance.beat + 32;
     if (poser.on) poser.unwind(movePose(sc.id, dance.beat).stage[2]); else { poser.start(); lab.stage = 1; }
   }
@@ -415,7 +415,7 @@ export function initLab(ctx) {
     if (!dance.paused) dance.beat = music.song ? music.songBeat(sc.bpm) : dance.beat + dt * rate();
     poser.to(movePose(sc.id, dance.beat), 1 - Math.exp(-dt * 17));
     if (dance.paused) return;
-    music.update(dance.beat, rate());
+    if (!lab.quiet) music.update(dance.beat, rate());
     if (dance.mix && dance.beat > dance.until) nextDance();
   }
   function nextDance() { // «нон-стоп» и «случайный»: любой другой танец
@@ -890,6 +890,10 @@ export function initLab(ctx) {
     for (const id of [...grown.keys()]) setGrowth(id, 0);
     rest.clear(); gear.wear(null); fn(); gear.refit(sex);
     if (lab.active) applyScenario(lab.scenario);
+  };
+  // танцор на заставке: без звука, лаборатория потом открывается как обычно
+  lab.intro = (on) => {
+    if (on) { lab.quiet = true; lab.scenario = SC.disco; lab.enter(); } else { lab.exit(); lab.quiet = false; lab.scenario = null; }
   };
   lab.open = (id) => { lab.mode = 'stable'; applyScenario(SC[id]); };
   lab.exit = () => {
