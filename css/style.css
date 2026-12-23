@@ -604,3 +604,29 @@ kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radi
 @media (prefers-reduced-motion: reduce) { .garland i, .ny-card h2 span, .ny-card { animation: none; } }
 .gpu-note { position: absolute; left: 50%; bottom: 14px; z-index: 6; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(16, 20, 27, .9); border: 1px solid var(--line-2); font-size: 13.5px; pointer-events: none; }
 .stage:has(.age-bar:not([hidden])) .gpu-note { bottom: auto; top: 58px; }
+
+/* женская модель и выбор животного */
+body:not(.fem) .only-f { display: none; }
+.sex-info { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+.sex-info p { margin: 8px 0; } .sex-info .btn { margin: 8px 0; }
+.zoo-who { margin-bottom: 8px; }
+#atlas.zoo-mode #sexBtn { display: none; }
+#isoBanner { top: 60px; } /* ниже ряда кнопок */
+
+/* ---- полководцы (режим разработчика) ---- */
+#atlas.hero-on #sexBtn { display: none; }
+.kind.six { grid-template-columns: repeat(3, auto); }
+@media (max-width: 900px) { .kind.six button { font-size: 12px; padding: 5px 3px; } }
+.scan-btn { display: block; width: 100%; min-height: 44px; margin: 12px 0 10px; border: 0; border-radius: 10px; font-weight: 700; font-size: 14px; color: #06212b; background: #4fd1ff; cursor: pointer; }
+.scan-btn:hover { background: #7bdeff; }
+.scan-btn:disabled { opacity: .65; cursor: default; }
+.hero-facts { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0 0 14px; border-top: 1px solid var(--line-2); }
+.hero-facts div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: 13px; }
+.hero-facts dt { color: var(--muted); flex: none; }
+.hero-facts dd { margin: 0; text-align: right; font-weight: 600; }
+.quote { margin: 0 0 12px; }
+.quote blockquote { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 1.4; color: #fff; }
+.quote blockquote::before { content: '«'; } .quote blockquote::after { content: '»'; }
+.quote figcaption { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.quote figcaption span { display: inline-block; margin-right: 7px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: #fbbf24; background: rgba(251, 191, 36, .12); }
+.quote figcaption span.ok { color: #4ade80; background: rgba(74, 222, 128, .12); }

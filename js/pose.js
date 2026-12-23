@@ -8,6 +8,7 @@
 //  и кисть, а колено и локоть находятся сами.
 // =============================================================
 import * as THREE from 'three';
+import { ARM_IN } from './woman.js';
 
 // суставы взрослой модели (правая/левая сторона — знак x)
 const J = {
@@ -20,7 +21,7 @@ const glv = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
 
 const HEAD = `
 attribute float aLimb;
-uniform float uPoseOn; uniform vec4 uPoseQ[15]; uniform vec3 uPoseT;
+uniform float uPoseOn, uPoseIn; uniform vec4 uPoseQ[15]; uniform vec3 uPoseT;
 vec3 pzP; vec3 pzN; bool pzDone = false;
 void pzRot(vec4 q, vec3 c, float w) {
   if (w <= 0.0) return;
@@ -32,18 +33,19 @@ void pzRot(vec4 q, vec3 c, float w) {
 void pzRun(vec3 r, vec3 n) {
   pzP = r; pzN = n; pzDone = true;
   if (uPoseOn < 0.5) return;
-  float ax = abs(r.x), y = r.y;
+  float ax = abs(r.x) + uPoseIn * 0.9 * step(0.9, r.y) * smoothstep(0.1, 0.15, abs(r.x)), y = r.y;
   vec3 m = vec3(r.x < 0.0 ? -1.0 : 1.0, 1.0, 1.0);
   int k = r.x < 0.0 ? 3 : 9;
   float b = mix(0.195, 0.167, smoothstep(0.92, 1.2, y)) - 0.25 * max(0.0, y - 1.31);
   float h = mix(0.008, 0.03, smoothstep(1.15, 1.36, y));
-  float arm = aLimb > 3.5 ? aLimb - 4.0 : aLimb > 1.5 ? 0.0 : aLimb > 0.5 ? 1.0 : smoothstep(b - h, b + h, ax) * step(y, 1.5);
+  float arm = aLimb > 5.5 ? 0.0 : aLimb > 3.5 ? aLimb - 4.0 : aLimb > 1.5 ? 0.0 : aLimb > 0.5 ? 1.0 : smoothstep(b - h, b + h, ax) * step(y, 1.5);
   float leg = (1.0 - smoothstep(0.8, 0.94, y)) * mix(1.0, smoothstep(0.0, 0.06, ax), smoothstep(0.72, 0.8, y)) * (1.0 - arm);
+  if (aLimb > 5.5) leg = 0.0; // юбки, халаты и плащи висят от пояса и не гнутся с ногой
   if (aLimb > 2.5 && aLimb < 3.5) { leg *= 0.35; pzP.y += 0.6 * max(0.0, 0.865 - y); } // низ таза подтянут, чтобы не висел между ног
   if (arm > 0.0) {
-    pzRot(uPoseQ[k + 2], ${glv(J.wr)} * m, arm * (1.0 - smoothstep(0.863, 0.907, y)));
-    pzRot(uPoseQ[k + 1], ${glv(J.el)} * m, arm * (1.0 - smoothstep(1.07, 1.15, y)));
-    pzRot(uPoseQ[k], ${glv(J.sh)} * m, arm);
+    pzRot(uPoseQ[k + 2], (${glv(J.wr)} - vec3(uPoseIn, 0.0, 0.0)) * m, arm * (1.0 - smoothstep(0.863, 0.907, y)));
+    pzRot(uPoseQ[k + 1], (${glv(J.el)} - vec3(uPoseIn, 0.0, 0.0)) * m, arm * (1.0 - smoothstep(1.07, 1.15, y)));
+    pzRot(uPoseQ[k], (${glv(J.sh)} - vec3(uPoseIn, 0.0, 0.0)) * m, arm);
   }
   if (leg > 0.0) {
     pzRot(uPoseQ[k + 5], ${glv(J.an)} * m, leg * (1.0 - smoothstep(0.065, 0.115, y)));
@@ -72,7 +74,7 @@ function follow(a, b, k) { // плавно подтянуть a к b
 
 export function initPose(root) {
   const Q = Array.from({ length: 15 }, () => new THREE.Vector4(0, 0, 0, 1));
-  const U = { uPoseOn: { value: 0 }, uPoseQ: { value: Q }, uPoseT: { value: new THREE.Vector3() } };
+  const U = { uPoseOn: { value: 0 }, uPoseIn: { value: 0 }, uPoseQ: { value: Q }, uPoseT: { value: new THREE.Vector3() } };
   const seen = new WeakSet();
   let patchedRoot = false;
 
@@ -131,8 +133,9 @@ if (uPoseOn > 0.5) {
     const x = axis.clone().addScaledVector(dir, -axis.dot(dir)).normalize();
     return new THREE.Matrix4().makeBasis(x, dir, new THREE.Vector3().crossVectors(x, dir));
   };
+  const arm = (s) => { const q = [J.sh, J.el, J.wr].map((a) => v3([a[0] - U.uPoseIn.value, a[1], a[2]], s)); return chain(...q, new THREE.Vector3(-1, 0, 0)); };
   const ease = SIDE.map((s) => ({
-    arm: chain(v3(J.sh, s), v3(J.el, s), v3(J.wr, s), new THREE.Vector3(-1, 0, 0)),
+    arm: arm(s),
     leg: chain(v3(J.hip, s), v3(J.kn, s), v3(J.an, s), new THREE.Vector3(1, 0, 0)),
   }));
   function chain(a, b, c, axis) {
@@ -188,7 +191,7 @@ if (uPoseOn > 0.5) {
   function rot(p, i, c, s, w) {
     if (w <= 0) return;
     tq.set(Q[i].x * w, Q[i].y * w, Q[i].z * w, 1 - w + Q[i].w * w).normalize();
-    tp.set(c[0] * s, c[1], c[2]); p.sub(tp).applyQuaternion(tq).add(tp);
+    tp.set((c[0] - (c[0] > 0.15 ? U.uPoseIn.value : 0)) * s, c[1], c[2]); p.sub(tp).applyQuaternion(tq).add(tp);
   }
   function point(p) {
     if (!U.uPoseOn.value) return p;
@@ -205,6 +208,8 @@ if (uPoseOn > 0.5) {
   return {
     get on() { return U.uPoseOn.value > 0; },
     patch, point,
+    // женская модель: плечи уже, суставы рук ближе к телу
+    setFem(on) { U.uPoseIn.value = on ? ARM_IN : 0; SIDE.forEach((s, i) => (ease[i].arm = arm(s))); },
     start() {
       if (!patchedRoot) { patch(root); patchedRoot = true; }
       if (!U.uPoseOn.value) follow(cur, restPose(), 1);

@@ -237,7 +237,7 @@ function mapGeo(geo, fn, flip) {
 
 export function buildHead(skinColor) {
   const parts = [];
-  const P = (geo, part, o = {}) => parts.push({ geo, part, kind: o.kind || 'skin', color: o.color || skinColor, pos: o.pos, rot: o.rot, anchor: o.anchor, map: o.map });
+  const P = (geo, part, o = {}) => parts.push({ geo, part, kind: o.kind || 'skin', color: o.color || skinColor, pos: o.pos, rot: o.rot, anchor: o.anchor, map: o.map, sex: o.sex });
 
   // ---- голова ----
   const head = new THREE.IcosahedronGeometry(1, 90); // ~165 тыс. треугольников: хватает для губ и ноздрей
@@ -320,6 +320,13 @@ export function buildHead(skinColor) {
     P(rim(lidUp, 0.0016, 0.002, 0.0026), 'Верхнее веко');
     P(rim(lidLo, -0.0011, 0.0014, 0.0016), 'Нижнее веко');
     P(rim(lidUp, 0.0001, 0.0036, 0.00085, -0.97, 1.06), 'Ресницы', { color: '#2a1b14' });
+    // у женской модели ресницы длиннее и видны по отдельности
+    P(rim(lidUp, 0.0003, 0.0039, 0.0012, -0.8, 1.13), 'Ресницы', { color: '#1d120d', sex: 'f' });
+    for (let i = 0; i < 19; i++) {
+      const t = -0.62 + 1.66 * i / 18, tc = Math.min(1, t), x = EYE.x + t * EYE.w, y = EYE.y + lidUp(tc), b = Math.sqrt(1 - tc * tc);
+      const l = 0.0026 + 0.0022 * smoothstep(-0.5, 0.8, t), z = zAt(s * x, y) + 0.0036 * b + 0.0008, out = 0.75 * t + 0.1;
+      P(varTube([V(s * x, HC.y + y, z), V(s * (x + l * 0.4 * out), HC.y + y + l * 0.16, z + l * 0.55), V(s * (x + l * out), HC.y + y + l * 0.72, z + l * 0.8)], (q) => 0.00026 * (1 - 0.8 * q), { tubular: 8, radial: 5 }), 'Ресницы', { color: '#1d120d', sex: 'f' });
+    }
   }
 
   // ---- ушные раковины ----

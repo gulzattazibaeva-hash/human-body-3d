@@ -1,12 +1,13 @@
 // =============================================================
-//  zoo.js — вкладка «Кот» (режим разработчика): слои, подписи,
-//  карточки органов, сравнение с человеком, мурлыканье.
+//  zoo.js — вкладка «Животные» (режим разработчика): кот и собака.
+//  Слои, подписи, карточки органов, сравнение с человеком, голоса.
 // =============================================================
 import * as THREE from 'three';
-import { buildCat, catPoint, COATS } from './cat.js';
+import { buildPet, CAT } from './cat.js';
+import { DOG, DOG_INFO, DOG_TABLE, DOG_ASK } from './dog.js';
 
 const LAYERS = [['fur', 'Шерсть', '#c99a62'], ['muscles', 'Мышцы', '#c0392b'], ['skeleton', 'Скелет', '#e8dcc2'], ['organs', 'Органы', '#e6805a'], ['vessels', 'Сосуды', '#e53950'], ['nerves', 'Нервы', '#f2cf4a']];
-const PRESET = [['Кот', ['fur']], ['Мышцы', ['muscles']], ['Скелет', ['skeleton']], ['Органы', ['fur', 'organs']], ['Сосуды', ['fur', 'vessels', 'organs']], ['Нервы', ['fur', 'nerves', 'skeleton']], ['Всё внутри', ['fur', 'skeleton', 'organs', 'vessels', 'nerves']]];
+const PRESET = [['Снаружи', ['fur']], ['Мышцы', ['muscles']], ['Скелет', ['skeleton']], ['Органы', ['fur', 'organs']], ['Сосуды', ['fur', 'vessels', 'organs']], ['Нервы', ['fur', 'nerves', 'skeleton']], ['Всё внутри', ['fur', 'skeleton', 'organs', 'vessels', 'nerves']]];
 // id: [название, что делает у кота, сравнение с человеком]
 const INFO = {
   fur: ['Шерсть и кожа', 'Греет, защищает от солнца и царапин. Есть мягкий подшёрсток и длинные остевые волосы. Испугавшись, кот поднимает шерсть и кажется больше.', 'У человека волосы на теле почти незаметны, зато он потеет всей кожей. Кот потеет в основном подушечками лап.'],
@@ -84,32 +85,56 @@ const INFO = {
 const TABLE = [['Пульс в покое', '120–180', '60–90'], ['Вдохов в минуту', '16–30', '12–20'], ['Температура', '38–39,2 °C', '36,1–37,2 °C'], ['Костей', '≈ 240', '206'], ['Пар рёбер', '13', '12'], ['Зубов', '30', '32'], ['Сон', '12–16 ч', '7–9 ч'], ['Слышит звуки до', '≈ 64 кГц', '20 кГц']];
 const ASK = [['Почему кот падает на лапы?', 'Внутреннее ухо чувствует, где верх. Кот за доли секунды поворачивает сначала голову и передние лапы, потом задние. Но с большой высоты он всё равно может пораниться.'], ['Почему кот мурлычет?', 'Мозг посылает быстрые сигналы мышцам гортани, и они дрожат около 25 раз в секунду. Кот мурчит от удовольствия, а иногда чтобы успокоиться.'], ['Что значит медленно моргать?', 'Так кот показывает, что доверяет вам. Моргните медленно в ответ.'], ['Чем нельзя кормить кота?', 'Шоколадом, луком, чесноком, виноградом и человеческими лекарствами. Если кот это съел, позвоните ветеринару.'], ['Когда нужен ветеринар?', 'Если кот не ест больше суток, тяжело дышит, не может сходить в туалет или прячется и не встаёт.']];
 
+// всё, чем звери отличаются в интерфейсе. hr и rr — для модели, wag — размах хвоста
+const PETS = {
+  cat: { S: CAT, INFO, TABLE, ASK, name: 'Кот', whole: 'Весь кот', ask: 'Спросите про кота', of: 'кота', big: 'примерно в два раза', z: 0.17, hr: 150, rr: 24, wag: [0.13, 1.3, 0.05], y: 0.42, d: 1, up: [[0, 0.8, 0.57], [0, 0.6, -0.7], [0, 0.6, 0]], dn: [[0.06, 0, 0.39], [0.06, 0, -0.16]] },
+  dog: { S: DOG, INFO: DOG_INFO, TABLE: DOG_TABLE, ASK: DOG_ASK, name: 'Собака', whole: 'Вся собака', ask: 'Спросите про собаку', of: 'собаки', z: 0, hr: 95, rr: 22, wag: [0.1, 5.2, 0.02], y: 0.47, d: 1.13, up: [[0, 0.93, 0.53], [0, 0.93, -0.74], [0, 0.7, 0]], dn: [[0.07, 0, 0.27], [0.07, 0, -0.32]] },
+};
+
 export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake }) {
-  const zoo = { active: false, cat: null };
-  let on = new Set(['fur']), sel = null, building = false, coat = 'tabby', level = null, min = false, ask = -1;
+  const zoo = { active: false, kind: 'cat', get cat() { return P.pet; }, get name() { return P.name; } };
+  let P = PETS.cat, on = new Set(['fur']), sel = null, building = false, level = null, min = false, ask = -1;
   const canvas = renderer.domElement, tip = document.querySelector('#tooltip');
   const box = document.createElement('div'); box.className = 'zoo-labels'; box.hidden = true;
   box.innerHTML = '<svg aria-hidden="true"><path/></svg>'; stage.append(box);
-  const path = box.querySelector('path'), els = new Map();
+  const path = box.querySelector('path');
+  for (const q of Object.values(PETS)) { q.els = new Map(); q.pet = null; q.coat = q.S.coats[0].id; }
   const load = document.createElement('div'); load.className = 'zoo-load'; load.hidden = true; stage.append(load);
 
   const home = (dur = 900) => {
-    const k = stage.clientWidth / Math.max(1, stage.clientHeight), phone = innerWidth <= 900, d = Math.max(2.15, 2.75 / Math.max(0.42, k) * 0.88);
-    const y = phone ? 0.12 : 0.42; // на телефоне снизу панель: кот стоит выше неё
+    const k = stage.clientWidth / Math.max(1, stage.clientHeight), phone = innerWidth <= 900, d = Math.max(2.15, 2.75 / Math.max(0.42, k) * 0.88) * P.d;
+    const y = P.y - (phone ? 0.3 * P.d : 0); // на телефоне снизу панель: зверь стоит выше неё
     flyTo(new THREE.Vector3(0.86, 0.22, 0.42).normalize().multiplyScalar(d).add(new THREE.Vector3(0, y, 0)), new THREE.Vector3(0, y, 0), dur);
   };
   async function build() {
-    building = true; load.hidden = false;
+    const q = P; building = true; load.hidden = false;
     const step = (t) => { load.textContent = t; return new Promise((r) => setTimeout(r, 30)); };
     try {
-      const cat = await buildCat({ structures: body.structures, step });
-      cat.group.position.z = 0.17; cat.group.visible = false; scene.add(cat.group);
-      perf.add(cat.group, { cell: 0.0095 });
-      for (const s of cat.parts.values()) { const b = document.createElement('button'); b.className = 'zl'; b.textContent = INFO[s.id] ? INFO[s.id][0] : ''; b.onclick = () => select(s.id); if (INFO[s.id]) { box.append(b); els.set(s.id, b); } }
-      zoo.cat = cat; if (level) cat.setFur(level.fur); show();
-    } catch (e) { console.error(e); load.textContent = 'Не получилось собрать кота. Обновите страницу.'; building = false; return; }
+      const pet = await buildPet(q.S, { structures: body.structures, step });
+      pet.group.position.z = q.z; pet.group.visible = false; scene.add(pet.group);
+      perf.add(pet.group, { cell: 0.0095 });
+      for (const s of pet.parts.values()) if (q.INFO[s.id]) { const b = document.createElement('button'); b.className = 'zl'; b.textContent = q.INFO[s.id][0]; b.onclick = () => select(s.id); b.style.opacity = 0; b.style.pointerEvents = 'none'; box.append(b); q.els.set(s.id, b); }
+      q.pet = pet; if (level) pet.setFur(level.fur);
+    } catch (e) { console.error(e); load.textContent = 'Не получилось собрать модель. Обновите страницу.'; building = false; return; }
     building = false; load.hidden = true;
-    if (zoo.active) { cat().group.visible = true; render(); wake(); }
+    if (!zoo.active) return;
+    if (P !== q) { if (P.pet) place(); else build(); return; } // пока собирали, выбрали другого зверя
+    place();
+  }
+  // поставить выбранного зверя на подиум
+  function place() {
+    for (const q of Object.values(PETS)) {
+      if (q.pet) q.pet.group.visible = q === P;
+      if (q !== P) for (const el of q.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; }
+    }
+    path.setAttribute('d', ''); show(); render(); renderer.shadowMap.needsUpdate = true; wake();
+  }
+  function choose(kind) {
+    if (P === PETS[kind]) return;
+    if (sel) { sel = null; glow(); }
+    P = PETS[kind]; zoo.kind = kind; ask = -1; petUntil = 0; tip.hidden = true;
+    for (const s of [...on]) if (!LAYERS.some((l) => l[0] === s)) on.delete(s);
+    if (zoo.active) { place(); if (!P.pet && !building) build(); home(); }
   }
   const cat = () => zoo.cat;
   const inner = () => [...on].some((l) => l !== 'fur');
@@ -144,38 +169,67 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   // ---------------- панель ----------------
   function render() {
     if (!zoo.active) return;
-    const c = cat(), info = sel && INFO[sel];
+    const c = cat(), INFO = P.INFO, COATS = P.S.coats, info = sel && INFO[sel];
     panel.classList.toggle('min', min);
     const list = c ? LAYERS.filter(([id]) => on.has(id) && id !== 'fur').map(([id, name, col]) => `<h4>${name}</h4><div class="chips">${[...c.parts.values()].filter((s) => s.layer === id && INFO[s.id]).map((s) => `<button class="chip${s.id === sel ? ' on' : ''}" data-part="${s.id}" style="--c:${col}">${esc(INFO[s.id][0])}</button>`).join('')}</div>`).join('') : '';
     panel.innerHTML = `<div class="lab-top"><div class="lab-grab"><button class="lab-collapse" data-min aria-label="${min ? 'Развернуть панель' : 'Свернуть панель'}">${min ? '▲' : '▼'}</button></div>
-        <h3>Животные</h3><div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div></div>
+        <h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div><div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div></div>
       <div class="lab-body still">
-        ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `<h2>Кот</h2><p>Нажмите на любую часть кота или выберите её в списке. Модель крупнее настоящего кота примерно в два раза, чтобы было видно мелкие органы.</p>`}
-        <div class="btn-row"><button class="btn accent" data-pet>Погладить</button><button class="btn" data-home>Весь кот</button></div>
+        ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `<h2>${P.name}</h2><p>Нажмите на любую часть ${P.of} или выберите её в списке. ${P.big ? `Модель крупнее настоящего кота ${P.big}, чтобы было видно мелкие органы.` : 'Размер модели — как у крупной собаки.'}</p>`}
+        <div class="btn-row"><button class="btn accent" data-pet>Погладить</button>${P.S.id === 'dog' ? '<button class="btn" data-bark>Голос!</button>' : ''}<button class="btn" data-home>${P.whole}</button></div>
         <h4>Слои</h4><div class="zoo-lay">${LAYERS.map(([id, t, col]) => `<label class="switch"><input type="checkbox" data-layer="${id}" ${on.has(id) ? 'checked' : ''}><i></i><span style="--c:${col}"><u></u>${t}</span></label>`).join('')}</div>
         ${list}
-        <h4>Окрас</h4><div class="chips">${COATS.map((k) => `<button class="chip${k.id === coat ? ' on' : ''}" data-coat="${k.id}"><u style="background:${k.dot}"></u>${k.name}</button>`).join('')}</div>
-        <h4>Кот и человек</h4><table class="zoo-tab"><thead><tr><th></th><th>Кот</th><th>Человек</th></tr></thead><tbody>${TABLE.map((r) => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
-        <h4>Спросите про кота</h4><div class="zoo-ask">${ASK.map(([q, a], i) => `<button data-ask="${i}" aria-expanded="${ask === i}">${q}</button>${ask === i ? `<p>${a}</p>` : ''}`).join('')}</div>
+        <h4>Окрас</h4><div class="chips">${COATS.map((k) => `<button class="chip${k.id === P.coat ? ' on' : ''}" data-coat="${k.id}"><u style="background:${k.dot}"></u>${k.name}</button>`).join('')}</div>
+        <h4>${P.name} и человек</h4><table class="zoo-tab"><thead><tr><th></th><th>${P.name}</th><th>Человек</th></tr></thead><tbody>${P.TABLE.map((r) => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
+        <h4>${P.ask}</h4><div class="zoo-ask">${P.ASK.map(([q, a], i) => `<button data-ask="${i}" aria-expanded="${ask === i}">${q}</button>${ask === i ? `<p>${a}</p>` : ''}`).join('')}</div>
       </div>`;
     const all = (s, f) => panel.querySelectorAll(s).forEach(f), keep = (f) => { const a = panel.scrollTop; f(); panel.scrollTop = a; };
     all('[data-part]', (b) => (b.onclick = () => select(b.dataset.part)));
     all('[data-pre]', (b) => (b.onclick = () => { on = new Set(PRESET[b.dataset.pre][1]); sel = null; show(); render(); }));
     all('[data-layer]', (b) => (b.onchange = () => { b.checked ? on.add(b.dataset.layer) : on.delete(b.dataset.layer); if (sel && !on.has((cat()?.parts.get(sel) || {}).layer)) sel = null; show(); keep(render); }));
-    all('[data-coat]', (b) => (b.onclick = () => { coat = b.dataset.coat; if (cat()) cat().setCoat(coat); wake(); keep(render); }));
+    all('[data-coat]', (b) => (b.onclick = () => { P.coat = b.dataset.coat; if (cat()) cat().setCoat(P.coat); wake(); keep(render); }));
     all('[data-ask]', (b) => (b.onclick = () => { ask = ask === +b.dataset.ask ? -1 : +b.dataset.ask; keep(render); }));
     all('[data-min]', (b) => (b.onclick = () => { min = !min; render(); }));
     all('[data-unsel]', (b) => (b.onclick = () => select(null)));
     all('[data-home]', (b) => (b.onclick = () => home()));
     all('[data-pet]', (b) => (b.onclick = pet));
+    all('[data-bark]', (b) => (b.onclick = () => { petUntil = performance.now() + 1500; bark(); }));
+    all('[data-kind]', (b) => (b.onclick = () => choose(b.dataset.kind)));
   }
 
-  // ---------------- мурлыканье ----------------
+  // ---------------- голоса ----------------
   let ac = null, petUntil = 0;
+  function audio() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ac = ac || new AC(); if (ac.state === 'suspended') ac.resume().catch(() => {});
+    return true;
+  }
+  const hiss = (sec) => { const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b; return n; };
+  const filt = (type, f, q = 1) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
+  // «Гав-гав»: хриплый тон быстро взлетает и падает, пасть открывается и закрывается
+  function bark() {
+    if (!audio()) return;
+    [0, 0.34].forEach((dt, i) => {
+      const t = ac.currentTime + 0.04 + dt, g = ac.createGain(), o = ac.createOscillator(), a = filt('bandpass', 560, 1.6), b = filt('bandpass', 1250, 3), k = 1 - i * 0.08;
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(170 * k, t); o.frequency.exponentialRampToValueAtTime(400 * k, t + 0.045); o.frequency.exponentialRampToValueAtTime(140 * k, t + 0.2);
+      a.frequency.setValueAtTime(420, t); a.frequency.linearRampToValueAtTime(820, t + 0.06); a.frequency.linearRampToValueAtTime(380, t + 0.2);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.23);
+      const n = hiss(0.25), ng = ac.createGain(); ng.gain.value = 0.35; n.connect(ng);
+      for (const x of [a, b]) { o.connect(x); ng.connect(x); x.connect(g); } g.connect(ac.destination);
+      o.start(t); o.stop(t + 0.26); n.start(t);
+    });
+  }
+  // довольная собака часто дышит
+  function pant() {
+    if (!audio()) return;
+    const t = ac.currentTime + 0.05, n = hiss(4), f = filt('bandpass', 1100, 0.9), g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    for (let i = 0; i < 18; i++) { const a = t + i * 0.21; g.gain.linearRampToValueAtTime(i % 2 ? 0.09 : 0.16, a + 0.06); g.gain.linearRampToValueAtTime(0.004, a + 0.19); }
+    n.connect(f).connect(g).connect(ac.destination); n.start(t);
+  }
   function pet() {
     petUntil = performance.now() + 4200;
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = ac || new AC(); if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (P.S.id === 'dog') { pant(); return; }
+    if (!audio()) return;
     const t = ac.currentTime + 0.05, n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); let l = 0;
     for (let i = 0; i < d.length; i++) { l += 0.06 * (Math.random() * 2 - 1 - l); const p = (i / ac.sampleRate * 25) % 1; d[i] = l * 5 * Math.exp(-p * 5); } // 25 толчков в секунду
     n.buffer = b; n.loop = true;
@@ -188,7 +242,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null, ptr = null, hoverAt = 0;
   function pick(e) {
     const r = canvas.getBoundingClientRect(); ndc.set((e.x - r.left) / r.width * 2 - 1, 1 - (e.y - r.top) / r.height * 2); ray.setFromCamera(ndc, camera);
-    const L = []; for (const s of cat().parts.values()) if (INFO[s.id]) for (const m of s.meshes) if (m.visible && m.userData.solid) L.push(m);
+    const L = []; for (const s of cat().parts.values()) if (P.INFO[s.id]) for (const m of s.meshes) if (m.visible && m.userData.solid) L.push(m);
     const h = ray.intersectObjects(L, false)[0]; return h ? h.object.userData.cid : null;
   }
   canvas.addEventListener('pointerdown', (e) => { if (zoo.active) down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -197,42 +251,43 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) { const id = pick({ x: e.clientX, y: e.clientY }); if (id) select(id); }
     down = null;
   });
-  canvas.addEventListener('pointermove', (e) => { if (zoo.active) ptr = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
+  canvas.addEventListener('pointermove', (e) => { if (zoo.active && cat()) ptr = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
   canvas.addEventListener('pointerleave', () => { ptr = null; if (zoo.active) tip.hidden = true; });
 
   // ---------------- каждый кадр ----------------
-  let beat = 0, shAt = 0, blink = 3;
+  let beat = 0, tail = 0, shAt = 0, blink = 3;
   zoo.update = (dt, t) => {
     const c = cat(); if (!c) return;
     const U = c.U, now = performance.now(), happy = now < petUntil;
-    beat = (beat + dt * 150 / 60) % 1;
+    beat = (beat + dt * P.hr / 60) % 1;
     U.uBeat.value = Math.exp(-(((beat - 0.12) / 0.07) ** 2)) + 0.6 * Math.exp(-(((beat - 0.34) / 0.08) ** 2));
-    U.uBr.value = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI * 24 / 60);
-    U.uTail.value.set(0.13 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 2.7 + 1), 0.03 * Math.sin(t * 0.9) + (happy ? 0.05 : 0));
+    U.uBr.value = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI * (happy && P.S.id === 'dog' ? 130 : P.rr) / 60);
+    tail += dt * P.wag[1] * (happy && P.S.id === 'dog' ? 3 : 1);
+    U.uTail.value.set(P.wag[0] * (happy && P.S.id === 'dog' ? 1.5 : 1) * Math.sin(tail) + P.wag[2] * Math.sin(t * 2.7 + 1), 0.03 * Math.sin(t * 0.9) + (happy ? 0.05 : 0));
     const look = Math.sin(t * 0.37) * 0.22 + Math.sin(t * 0.83 + 2) * 0.1, H = U.uHead.value, k = Math.min(1, dt * 3);
     H.x += ((happy ? 0.15 : look) - H.x) * k; H.y += ((happy ? -0.1 + 0.03 * Math.sin(t * 5) : 0.05 * Math.sin(t * 0.5)) - H.y) * k;
     if (t > blink) blink = t + 3 + Math.random() * 4;
-    const q = blink - t, eye = happy ? 0.12 : q < 0.24 ? Math.max(0.08, Math.abs(q - 0.12) / 0.12) : 1; U.uEye.value += (eye - U.uEye.value) * Math.min(1, dt * 18);
+    const q = blink - t, eye = happy && P.S.id === 'cat' ? 0.12 : q < 0.24 ? Math.max(0.08, Math.abs(q - 0.12) / 0.12) : 1; U.uEye.value += (eye - U.uEye.value) * Math.min(1, dt * 18);
     perf.pick(camera.position.length() * 0.75, '');
     if (perf.L.shadow && t - shAt > (perf.level === 'high' ? 0.05 : 0.12)) { shAt = t; renderer.shadowMap.needsUpdate = true; }
     if (ptr && now - hoverAt > 120) {
       hoverAt = now; const id = pick(ptr); canvas.style.cursor = id ? 'pointer' : ''; tip.hidden = !id;
-      if (id) { tip.textContent = INFO[id][0]; const r = stage.getBoundingClientRect(); tip.style.left = Math.min(ptr.x - r.left + 14, r.width - tip.offsetWidth - 8) + 'px'; tip.style.top = ptr.y - r.top + 16 + 'px'; }
+      if (id) { tip.textContent = P.INFO[id][0]; const r = stage.getBoundingClientRect(); tip.style.left = Math.min(ptr.x - r.left + 14, r.width - tip.offsetWidth - 8) + 'px'; tip.style.top = ptr.y - r.top + 16 + 'px'; }
     }
   };
   // подписи: рядами над котом и под ним, к органам идут тонкие линии
-  const v = new THREE.Vector3(), CORE = new Set(['mJaw', 'mNeck', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mCalf', 'mTail', 'mLat', 'cSkull', 'cJaw', 'cNeck', 'cThor', 'cLumb', 'cTailB', 'cRibs', 'cScap', 'cHum', 'cRad', 'cPelv', 'cFem', 'cTib', 'cClaws', 'cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cSpl', 'cKid', 'cInt', 'cColon', 'cBlad', 'cTrach', 'cAorta', 'cCarot', 'cJug', 'cArtH', 'cCava', 'cCord', 'cSciat', 'cNervF', 'eyes', 'whiskers']);
+  const v = new THREE.Vector3(), CORE = new Set(['mJaw', 'mNeck', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mCalf', 'mTail', 'mLat', 'cSkull', 'cJaw', 'cNeck', 'cThor', 'cLumb', 'cTailB', 'cRibs', 'cScap', 'cHum', 'cRad', 'cPelv', 'cFem', 'cTib', 'cClaws', 'cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cSpl', 'cKid', 'cInt', 'cColon', 'cBlad', 'cTrach', 'cAorta', 'cCarot', 'cJug', 'cArtH', 'cCava', 'cCord', 'cSciat', 'cNervF', 'eyes', 'whiskers', 'nose', 'tongue']);
   const MAIN = new Set(['cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cKid', 'cInt', 'cBlad', 'cSkull', 'cRibs', 'cLumb', 'cTailB', 'cFem', 'cPelv', 'cCord', 'cSciat', 'cAorta', 'mJaw', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mTail']);
   zoo.labels = () => {
     const c = cat(); if (!c) return;
     const W = stage.clientWidth, H = stage.clientHeight, small = W < 560, many = on.size > 2, items = []; let y0 = H, y1 = 0;
-    for (const [id, el] of els) {
-      const s = c.parts.get(id), vis = s.meshes[0].visible && (id === sel || (small || many ? MAIN : CORE).has(id)) && !(on.size === 1 && on.has('fur') && !['eyes', 'whiskers'].includes(id) && id !== sel);
+    for (const [id, el] of P.els) {
+      const s = c.parts.get(id), vis = s.meshes[0].visible && (id === sel || (small || many ? MAIN : CORE).has(id)) && !(on.size === 1 && on.has('fur') && !(P.S.id === 'dog' ? ['eyes', 'nose', 'tongue'] : ['eyes', 'whiskers']).includes(id) && id !== sel);
       if (!vis) { el.style.opacity = 0; el.style.pointerEvents = 'none'; continue; }
-      catPoint(v.copy(s.at)); v.z += 0.17; v.project(camera); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; items.push({ el, id, x, y, w: el.w || (el.w = el.offsetWidth) });
+      c.point(v.copy(s.at)); v.z += P.z; v.project(camera); const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H; items.push({ el, id, x, y, w: el.w || (el.w = el.offsetWidth) });
     }
-    for (const p of [[0, 0.8, 0.57], [0, 0.6, -0.7], [0, 0.6, 0]]) { v.set(...p).project(camera); y0 = Math.min(y0, (0.5 - v.y * 0.5) * H); }
-    for (const p of [[0.06, 0, 0.39], [0.06, 0, -0.16]]) { v.set(...p).project(camera); y1 = Math.max(y1, (0.5 - v.y * 0.5) * H); }
+    for (const p of P.up) { v.set(...p).project(camera); y0 = Math.min(y0, (0.5 - v.y * 0.5) * H); }
+    for (const p of P.dn) { v.set(...p).project(camera); y1 = Math.max(y1, (0.5 - v.y * 0.5) * H); }
     const floorY = innerWidth <= 900 && !panel.classList.contains('min') ? H - panel.offsetHeight : H, mid = items.map((i) => i.y).sort((a, b) => a - b)[items.length >> 1] || 0; let d = '';
     const rows = { up: [], dn: [] }, minY = 62, h = small ? 23 : 27;
     for (const it of items.sort((a, b) => a.x - b.x)) {
@@ -247,21 +302,21 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     }
     path.setAttribute('d', d);
   };
-  zoo.setLevel = (L) => { level = L; if (cat()) { cat().setFur(L.fur); show(); } };
+  zoo.setLevel = (L) => { level = L; for (const q of Object.values(PETS)) if (q.pet) q.pet.setFur(L.fur); show(); };
   let hid = [];
   zoo.enter = () => {
     if (zoo.active) return; zoo.active = true;
     hid = [body.root].filter((o) => o.visible); hid.forEach((o) => (o.visible = false));
     atlas.classList.add('zoo-mode'); box.hidden = false; tip.hidden = true;
-    render(); if (cat()) { cat().group.visible = true; show(); } else if (!building) build();
+    if (cat()) place(); else { render(); if (!building) build(); }
     setTimeout(() => zoo.active && home(0.01), 60);
   };
   zoo.exit = () => {
     if (!zoo.active) return; zoo.active = false; petUntil = 0;
-    hid.forEach((o) => (o.visible = true)); if (cat()) cat().group.visible = false;
+    hid.forEach((o) => (o.visible = true)); for (const q of Object.values(PETS)) if (q.pet) q.pet.group.visible = false;
     atlas.classList.remove('zoo-mode'); box.hidden = true; load.hidden = !building; tip.hidden = true; canvas.style.cursor = '';
     renderer.shadowMap.needsUpdate = true;
   };
-  zoo.select = select; zoo.layers = (l) => { on = new Set(l); sel = null; show(); render(); }; zoo.pet = pet;
+  zoo.choose = choose; zoo.bark = bark; zoo.select = select; zoo.layers = (l) => { on = new Set(l); sel = null; show(); render(); }; zoo.pet = pet;
   return zoo;
 }

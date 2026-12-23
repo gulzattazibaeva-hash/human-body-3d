@@ -8,6 +8,7 @@
 // =============================================================
 import * as THREE from 'three';
 import { interp, smoothstep } from './geometry.js';
+import { womanPoint } from './woman.js';
 
 export const ADULT_AGE = 30;
 export const WORN = { value: 0 }; // 1 — надет костюм: кожу под ним не рисуем, чтобы она не проступала на сгибах
@@ -52,20 +53,24 @@ export function yearsWord(n) {
   if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return 'года';
   return 'лет';
 }
-export function ageInfo(age) {
+// 0 — тело как у мальчика, 1 — взрослая женщина; отличия появляются в подростковом возрасте
+const femOf = (age) => 0.12 + 0.88 * smoothstep(9.5, 17, age);
+const K = (age, k) => 1 - (1 - k) * femOf(age); // поправка к мужской величине
+export function ageInfo(age, fem = false) {
+  const k = (v) => (fem ? K(age, v) : 1);
   const st = STAGES.find((s) => age < s[0]);
   return {
     stage: st[1], fact: st[2],
-    height: Math.round(C.height(age) * 100), weight: Math.round(C.weight(age)),
-    hr: Math.round(C.hr(age)), rr: Math.round(C.rr(age)),
-    brain: Math.round(C.brain(age) / 10) * 10, heart: Math.round(C.heart(age) / 5) * 5,
+    height: Math.round(C.height(age) * k(0.937) * 100), weight: Math.round(C.weight(age) * k(0.86)),
+    hr: Math.round(C.hr(age) + (fem ? 4 * femOf(age) : 0)), rr: Math.round(C.rr(age)),
+    brain: Math.round(C.brain(age) * k(0.9) / 10) * 10, heart: Math.round(C.heart(age) * k(0.83) / 5) * 5,
   };
 }
 
 // ---------------- деформация: таблицы по высоте y ----------------
 const N = 1800, STEP = 0.001; // 0…1,8 м
-function buildTables(age) {
-  const H = C.height(age), w = C.width(age), h = C.head(age), face = C.face(age), neck = C.neck(age);
+function buildTables(age, tall = 1) {
+  const H = C.height(age) * tall, w = C.width(age), h = C.head(age), face = C.face(age), neck = C.neck(age);
   const belly = C.belly(age), stoop = C.stoop(age), baby = C.baby(age);
   // участки: стопа | нога | туловище | шея | нижняя часть лица | свод черепа
   const edge = [0.09, 0.8, 1.45, 1.53, 1.64], soft = [0.02, 0.03, 0.02, 0.012, 0.015];
@@ -129,29 +134,38 @@ function warp(T, x, y, z, nx, ny, nz, o) {
 
 // ---------------- кожа: детская гладкая / морщины и пигментные пятна ----------------
 // волосы: у малыша светлее, с возрастом седеют; под головным убором прячутся
+const hatY = { value: 9 }; // общий для короткой и длинной причёски
 function patchHair(mat, uniforms) {
-  mat.userData.hatY = { value: 9 };
+  mat.userData.hatY = hatY;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uHatY = mat.userData.hatY;
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uHatY = mat.userData.hatY; sh.uniforms.uTint = uniforms.uTint; sh.uniforms.uFem = uniforms.uFem;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uOld, uBaby, uHatY;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uOld, uBaby, uHatY, uFem;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\nuniform vec4 uTint;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 if (vRest.y > uHatY) discard;
+if (uFem > 0.001) { // длинные волосы: тонкие пряди вдоль роста
+  float a = atan(vRest.x, 0.012 - vRest.z), q = smoothstep(1.70, 1.745, vRest.y);
+  float s1 = mix(n2(vec2(a * 34.0, vRest.y * 9.0)), n2(vec2(vRest.z * 330.0, vRest.x * 30.0)), q), s2 = mix(n2(vec2(a * 110.0, vRest.y * 16.0)), n2(vec2(vRest.z * 1100.0, vRest.x * 45.0)), q);
+  diffuseColor.rgb *= 0.62 + 0.42 * s1 + 0.34 * s2;
+}
 {
   float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.2, 0.1) * (0.7 + 6.0 * l), uBaby * 0.75);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.75 + 7.0 * l), smoothstep(0.15, 0.85, uOld));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.75 + 7.0 * l), smoothstep(0.15, 0.85, uOld) * (1.0 - uTint.a));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * (0.55 + 7.0 * l), uTint.a);
 }`);
   };
   mat.customProgramCacheKey = () => 'hair-age';
   mat.needsUpdate = true;
 }
+const SKIN = new THREE.Color('#c69378');
 function patchSkin(mat, uniforms) {
+  const head = mat.userData.kind === 'skinv'; // голова: у женской модели лицо рисуется попиксельно, поэтому губы и брови чёткие
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uWorn = WORN;
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uFem = uniforms.uFem; sh.uniforms.uWorn = WORN; sh.uniforms.uSkin = { value: SKIN };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
@@ -159,12 +173,42 @@ function patchSkin(mat, uniforms) {
       .replace('#include <common>', `#include <common>
 varying vec3 vRest;
 uniform float uWorn;
-uniform float uOld, uBaby;
+uniform float uOld, uBaby, uFem;
+uniform vec3 uSkin;
 float ahash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float anoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(ahash(i), ahash(i + vec3(1,0,0)), f.x), mix(ahash(i + vec3(0,1,0)), ahash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(ahash(i + vec3(0,0,1)), ahash(i + vec3(1,0,1)), f.x), mix(ahash(i + vec3(0,1,1)), ahash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float chin(vec3 p) { return smoothstep(1.625, 1.585, p.y) * smoothstep(1.525, 1.56, p.y) * smoothstep(-0.02, 0.06, p.z); }
+vec3 womanFace(vec3 c, vec3 p) {
+  c *= 1.0 + 0.45 * chin(p);
+  float x = abs(p.x), y = p.y - 1.645;
+  if (p.z < 0.03) return c;
+  // румянец и мягкие тени на веках
+  c = mix(c, vec3(0.66, 0.27, 0.22), 0.26 * exp(-pow((x - 0.044) / 0.016, 2.0) - pow((y + 0.022) / 0.013, 2.0)));
+  c = mix(c, vec3(0.36, 0.17, 0.12), 0.34 * exp(-pow((x - 0.034) / 0.015, 2.0) - pow((y - 0.0155) / 0.0048, 2.0)));
+  c = mix(c, vec3(0.03, 0.01, 0.008), 0.6 * exp(-pow((x - 0.0066) / 0.0024, 2.0) - pow((y + 0.0378) / 0.0012, 2.0)));
+  // губы: чёткий контур, «лук Купидона», блик на нижней
+  float u = p.x / 0.0225, v = abs(u);
+  if (v < 1.1) {
+    float l = y + 0.0604 - 0.0019 * u * u, q = sqrt(max(0.0, 1.0 - u * u));
+    float bow = 0.0013 * exp(-pow((v - 0.27) / 0.2, 2.0)) - 0.0017 * exp(-pow(u / 0.14, 2.0));
+    float a = smoothstep(0.0007, -0.0007, l - 0.0072 * pow(q, 1.25) - bow * q) * smoothstep(-0.0008, 0.0008, l + 0.0088 * q) * smoothstep(1.02, 0.9, v);
+    vec3 lip = vec3(0.50, 0.125, 0.135) * (l > 0.0 ? 0.9 : 1.0 + 0.22 * exp(-pow((l + 0.0045) / 0.002, 2.0) - pow(u / 0.4, 2.0)));
+    lip *= 0.93 + 0.14 * anoise(vec3(p.x * 1500.0, y * 160.0, 1.0));
+    c = mix(c, lip, a * (0.42 + 0.44 * uFem));
+    c = mix(c, vec3(0.13, 0.025, 0.025), 0.75 * smoothstep(1.02, 0.8, v) * exp(-pow(l / 0.0006, 2.0)));
+  }
+  // брови: тонкая дуга с изломом ближе к виску, отдельные волоски
+  float b = (x - 0.0145) / 0.0385;
+  if (b > -0.1 && b < 1.1) {
+    float bc = clamp(b, 0.0, 1.0), mid = 0.0252 + 0.0062 * sin(3.1416 * 0.72 * pow(bc, 1.1)) - 0.0042 * b * b, th = 0.0024 * (1.0 - 0.68 * bc) + 0.0004;
+    float hair = 0.62 + 0.6 * anoise(vec3((x - y * (0.9 - 0.5 * bc)) * 1500.0, y * 200.0, 5.0));
+    c = mix(c, vec3(0.075, 0.036, 0.02), min(0.9, hair * smoothstep(th * 1.25, th * 0.45, abs(y - mid)) * smoothstep(-0.08, 0.16, b) * smoothstep(1.08, 0.8, b)));
+  }
+  return c;
 }
 float aline(float d, float w) { return exp(-(d * d) / (w * w)); }
 float aseg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
@@ -193,8 +237,9 @@ float wrinkle(vec3 p) {
   return clamp(w, 0.0, 1.3);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (uWorn > 0.5 && vRest.y < 1.472 && vRest.y > 0.08 && !(vRest.y < 0.892 && abs(vRest.x) > 0.2)) discard;
+if (uWorn > 0.5 && vRest.y < 1.472 && vRest.y > 0.08 && !(vRest.y < 0.892 && abs(vRest.x) > 0.2) && !(uWorn > 1.5 && (vRest.y < 0.61 || (vRest.y < 1.28 && abs(vRest.x) > 0.19)))) discard;
 float wr = uOld > 0.01 ? wrinkle(vRest) * smoothstep(0.0, 0.9, uOld) : 0.0;
+${head ? 'if (uFem > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, womanFace(uSkin, vRest), smoothstep(0.0, 0.1, uFem));' : ''}
 {
   // седые брови
   float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -202,6 +247,7 @@ float wr = uOld > 0.01 ? wrinkle(vRest) * smoothstep(0.0, 0.9, uOld) : 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.50, 0.47), brow * smoothstep(0.35, 0.9, uOld));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 1.14) + vec3(0.03, 0.012, 0.012), uBaby * (1.0 - brow));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.30, 0.20), brow * uBaby * 0.8); // светлые детские брови
+${head ? '' : '  diffuseColor.rgb *= 1.0 + 0.45 * uFem * chin(vRest); // без тени от щетины'}
   float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g) * vec3(1.12, 1.0, 0.88), uOld * 0.28 * (1.0 - brow));
   float spot = smoothstep(0.74, 0.82, anoise(vRest * 85.0)) * smoothstep(0.45, 0.65, anoise(vRest * 14.0 + 3.0));
@@ -219,7 +265,7 @@ if (uOld > 0.01) {
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.14 * uOld - 0.06 * uBaby, 0.0, 1.0);');
   };
-  mat.customProgramCacheKey = () => 'skin-age';
+  mat.customProgramCacheKey = () => (head ? 'skin-age-head' : 'skin-age');
   mat.needsUpdate = true;
 }
 
@@ -230,7 +276,7 @@ export function initAge(body) {
   const { root, structures, anim, clothes } = body;
   root.updateMatrixWorld(true);
   const skin = new Set(structures.get('skin').meshes);
-  const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 } };
+  const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 }, uFem: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const movers = [anim.heart, ...anim.lungs, anim.diaphragm].map((o) => ({ o, p: o.position.clone() }));
 
   function capture(mesh) {
@@ -242,12 +288,12 @@ export function initAge(body) {
       if (Q) { v.fromBufferAttribute(nor, i).applyMatrix3(NM).normalize(); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z; }
     }
     if (skin.has(mesh)) g.setAttribute('aRest', new THREE.BufferAttribute(P, 3));
-    return { mesh, P, Q, box: new THREE.Box3() };
+    return { mesh, P, Q, box: new THREE.Box3(), soft: false };
   }
   const items = new Map(); // структура → меши
-  for (const s of structures.values()) items.set(s, s.meshes.map(capture));
+  for (const s of structures.values()) { const l = s.meshes.map(capture); for (const it of l) it.soft = +(s.id === 'skin' || s.systems[0] === 'muscles'); items.set(s, l); }
   const clothItems = [];
-  clothes.traverse((m) => { if (m.isMesh) clothItems.push(capture(m)); });
+  clothes.traverse((m) => { if (m.isMesh) clothItems.push(Object.assign(capture(m), { soft: 2 })); });
   for (const m of structures.get('skin').materials) {
     if (m.userData.kind === 'hair') patchHair(m, uniforms);
     else if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
@@ -256,8 +302,26 @@ export function initAge(body) {
   const flows = [];
   for (const s of structures.values()) for (const e of s.extras) for (const f of e.userData.flows) flows.push({ tab: f.table.pts, rest: Float32Array.from(f.table.pts) });
 
+  let fem = false, tall = false, key = '';
   let T = buildTables(ADULT_AGE), age = ADULT_AGE, dirty = new Set(), timer = 0;
   const o = new Float64Array(6), inv = new THREE.Matrix4();
+
+  // женская форма: сдвиг точки и поворот нормали вместе с поверхностью
+  const w0 = new Float64Array(3), w1 = new Float64Array(3), J = new Float64Array(9);
+  function warpF(soft, x, y, z, nx, ny, nz) {
+    const f = fem ? femOf(age) : 0;
+    if (!f) return warp(T, x, y, z, nx, ny, nz, o);
+    womanPoint(f, soft, x, y, z, w0);
+    if (nx || nz || ny !== 1) {
+      const e = 0.0012;
+      for (let q = 0; q < 3; q++) { womanPoint(f, soft, x + (q === 0 ? e : 0), y + (q === 1 ? e : 0), z + (q === 2 ? e : 0), w1); for (let k = 0; k < 3; k++) J[q * 3 + k] = (w1[k] - w0[k]) / e; }
+      const a = nx * (J[4] * J[8] - J[5] * J[7]) + ny * (J[7] * J[2] - J[8] * J[1]) + nz * (J[1] * J[5] - J[2] * J[4]);
+      const b = nx * (J[5] * J[6] - J[3] * J[8]) + ny * (J[8] * J[0] - J[6] * J[2]) + nz * (J[2] * J[3] - J[0] * J[5]);
+      const c = nx * (J[3] * J[7] - J[4] * J[6]) + ny * (J[6] * J[1] - J[7] * J[0]) + nz * (J[0] * J[4] - J[1] * J[3]);
+      const l = Math.hypot(a, b, c) || 1; nx = a / l; ny = b / l; nz = c / l;
+    }
+    return warp(T, w0[0], w0[1], w0[2], nx, ny, nz, o);
+  }
 
   function apply(it) {
     const { mesh, P, Q, box } = it, g = mesh.geometry;
@@ -265,7 +329,7 @@ export function initAge(body) {
     const e = inv.copy(mesh.matrixWorld).invert().elements, m = mesh.matrixWorld.elements;
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
     for (let i = 0; i < P.length; i += 3) {
-      warp(T, P[i], P[i + 1], P[i + 2], Q ? Q[i] : 0, Q ? Q[i + 1] : 1, Q ? Q[i + 2] : 0, o);
+      warpF(it.soft, P[i], P[i + 1], P[i + 2], Q ? Q[i] : 0, Q ? Q[i + 1] : 1, Q ? Q[i + 2] : 0);
       const x = o[0], y = o[1], z = o[2];
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
       p[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
@@ -306,18 +370,27 @@ export function initAge(body) {
 
   return {
     get age() { return age; },
+    get fem() { return fem; },
+    hatY,
     flush,
+    // вид без перестройки тела: морщины, седина и цвет волос (полководцы); null — как обычно
+    paint(p) {
+      uniforms.uOld.value = p ? p.old : T.old;
+      if (p && p.hair) { const c = new THREE.Color(p.hair[0]); uniforms.uTint.value.set(c.r, c.g, c.b, p.hair[1]); } else uniforms.uTint.value.set(0, 0, 0, 0);
+    },
     // видимое перестраивается сразу, скрытые слои — через мгновение
-    set(a, { now = false } = {}) {
+    set(a, { now = false, sex = fem ? 'f' : 'm', full = tall } = {}) {
       a = Math.max(1, Math.min(100, Math.round(a)));
-      if (a !== age) {
-        age = a;
-        T = buildTables(a);
+      const k = `${a}|${sex}|${full}`;
+      if (k !== (key || `${ADULT_AGE}|m|false`)) {
+        key = k; age = a; fem = sex === 'f'; tall = full;
+        T = buildTables(a, fem && !tall ? K(a, 0.937) : 1); // в лаборатории рост одинаковый: там важны позы и зоны
+        uniforms.uFem.value = fem ? femOf(a) : 0;
         uniforms.uOld.value = T.old; uniforms.uBaby.value = T.baby;
-        for (const { o: q, p } of movers) { warp(T, p.x, p.y, p.z, 0, 1, 0, o); q.position.set(o[0], o[1], o[2]); }
+        for (const { o: q, p } of movers) { warpF(false, p.x, p.y, p.z, 0, 1, 0); q.position.set(o[0], o[1], o[2]); }
         anim.diaphragmY = anim.diaphragm.position.y;
         for (const f of flows) for (let i = 0; i < f.rest.length; i += 3) {
-          warp(T, f.rest[i], f.rest[i + 1], f.rest[i + 2], 0, 1, 0, o);
+          warpF(false, f.rest[i], f.rest[i + 1], f.rest[i + 2], 0, 1, 0);
           f.tab[i] = o[0]; f.tab[i + 1] = o[1]; f.tab[i + 2] = o[2];
         }
         for (const s of structures.values()) dirty.add(s);

@@ -12,6 +12,7 @@ import { initLook, initStudio } from './look.js';
 import { initPerf, initLimiter, settings, wantAA } from './perf.js';
 import { initSettings } from './settings.js';
 import { initZoo } from './zoo.js';
+import { WOMAN_FACTS, WOMAN_NOTE } from './woman.js';
 import { initAge, ageInfo, yearsWord, ADULT_AGE, WORN } from './age.js';
 
 const $ = (s) => document.querySelector(s);
@@ -45,9 +46,10 @@ const state = {
 // прозрачности). Как только открыты скелет, органы и т.п. — она прячется,
 // чтобы не закрывать анатомию.
 const CLOTH_GHOST = 0;
+const dressed = () => !!ager && (ager.age < 18 || ager.fem);
 function clothTarget() {
-  // у детской модели непрозрачная кожа всегда показывается в одежде
-  if (ager && ager.age < 18 && state.layers.skin && state.skinOpacity > 0.3 && (!state.isolate || state.isolate === 'skin')) return 1;
+  // у детской и женской модели непрозрачная кожа всегда показывается в одежде
+  if (dressed() && state.layers.skin && state.skinOpacity > 0.3 && (!state.isolate || state.isolate === 'skin')) return 1;
   if (!state.clothes) return 0;
   if (!state.isolate && !SYSTEMS.some((s) => state.layers[s.id])) return 0; // «Скрыть всё»
   const onlySkin = SYSTEMS.every((s) => (s.id === 'skin') === !!state.layers[s.id]);
@@ -56,6 +58,7 @@ function clothTarget() {
 }
 function updateClothes(dt) {
   const tgt = clothTarget();
+  if (tgt && dressed()) state.clothFade = tgt; // без плавного появления
   if (state.clothFade !== tgt) {
     state.clothFade += (tgt - state.clothFade) * Math.min(1, dt * 7);
     if (Math.abs(state.clothFade - tgt) < 0.003) state.clothFade = tgt;
@@ -117,12 +120,12 @@ setTimeout(() => {
     perf.add(body.root, { skin: structures.get('skin').meshes });
     buildUI();
     setupAge();
-    lab = initLab({ body, poser, setAge, getAge: () => ager.age, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
+    lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
     zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake });
     perf.onResize = onResize;
     perf.onLevel = (L) => zoo.setLevel(L);
     perf.setQuality(settings.q);
-    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, onDev });
+    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { zoo.choose(k); switchView('zoo'); }, onDev });
     applyVisibilityImmediate();
     onResize();
     requestAnimationFrame(loop);
@@ -134,7 +137,12 @@ setTimeout(() => {
 
 // ---------------- видимость и прозрачность ----------------
 const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
+// что есть только у женской или только у мужской модели
+const has = (s) => !s.data.sex || ager && ager.fem;
+const longHair = () => state.longHair || !!ager && ager.fem && ager.age > 3;
+const meshOn = (m) => { const f = m.userData.sex === 'f'; return m.userData.part === 'Волосы' ? f === longHair() : !f || (!!ager && ager.fem); };
 function structVisible(s) {
+  if (!has(s)) return false;
   if (state.isolate) return s.id === state.isolate;
   if (state.hidden.has(s.id) || state.labHide.has(s.id)) return false;
   return s.systems.some((sys) => state.layers[sys]);
@@ -158,7 +166,7 @@ function applyMaterials(s) {
   const cut = s.lensOnly ? 1 : state.lens && !lensHas(s) ? -1 : 0; // в линзе / только вне линзы / везде
   for (const m of s.materials) m.userData.lens.value = cut;
   const cast = vis && !cut && s.fade * layerFactor(s) > 0.5;
-  for (const mesh of s.meshes) { mesh.visible = vis; mesh.castShadow = cast; }
+  for (const mesh of s.meshes) { mesh.visible = vis && meshOn(mesh); mesh.castShadow = cast; }
   for (const e of s.extras) { e.visible = vis && state.flow; e.material.opacity = 0.95 * s.fade; }
 }
 function applyVisibilityImmediate() {
@@ -167,7 +175,7 @@ function applyVisibilityImmediate() {
 function refresh() {
   wake();
   for (const s of structures.values()) {
-    const on = structVisible(s), inLens = !on && lensHas(s) && !state.hidden.has(s.id);
+    const on = structVisible(s), inLens = !on && has(s) && lensHas(s) && !state.hidden.has(s.id);
     if (on || inLens) s.lensOnly = inLens;
     s.target = on || inLens ? 1 : 0;
   }
@@ -257,7 +265,7 @@ function focusOn(s) {
 function frameSystem(sys) {
   ager.flush();
   const box = new THREE.Box3();
-  for (const s of structures.values()) if (s.systems.includes(sys)) box.union(s.box);
+  for (const s of structures.values()) if (has(s) && s.systems.includes(sys)) box.union(s.box);
   const c = box.getCenter(new THREE.Vector3()), q = box.getSize(new THREE.Vector3());
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const dist = Math.max(q.y / 2 / tan, q.x / 2 / tan / camera.aspect) * 1.12 + q.z / 2;
@@ -275,8 +283,8 @@ function resetView() { flyTo(HOME.pos, HOME.target); }
 const ageCam = (H) => ({ y: 0.9 * H / 1.75, k: 0.42 + 0.58 * H / 1.75 }); // ребёнка показываем чуть ближе
 function setAge(a, { now = false } = {}) {
   const old = HOME.target.clone(), oldD = HOME.pos.distanceTo(HOME.target);
-  ager.set(a, { now });
-  const info = ageInfo(ager.age), cam = ageCam(info.height / 100);
+  ager.set(a, { now, full: !!(lab && lab.active) });
+  const info = ageInfo(ager.age, ager.fem), cam = ageCam(info.height / 100);
   HOME.target.y = cam.y - 0.05 * cam.k;
   HOME.pos.set(0, HOME.target.y + 0.1 * cam.k, 3.6 * cam.k);
   // если пользователь смотрит на всё тело — камера следует за ростом
@@ -540,7 +548,7 @@ function loop(now = performance.now()) {
   if (lab) lab.update(dt, t, Math.min(1, beat));
   moveLens(dt);
   const hy = Math.max(0, Math.min(1.75, camera.position.y));
-  perf.pick(Math.hypot(camera.position.x, camera.position.y - hy, camera.position.z) - 0.12, WORN.value ? 'gear' : state.clothFade > 0.999 && body.clothes.visible && !(lab.gear.visible) ? 'cloth' : '');
+  perf.pick(Math.hypot(camera.position.x, camera.position.y - hy, camera.position.z) - 0.12, WORN.value ? (WORN.value > 1 ? '' : 'gear') : state.clothFade > 0.999 && body.clothes.visible && !lab.gear.visible && !lab.dressed ? 'cloth' : '');
   if (!perf.gate(camera)) { lastDraw = 0; return; }
   if (perf.L.shadow) shadows(t);
   perf.adapt(raw, lastDraw); lastDraw = 1; // до отрисовки: смена размера стирает кадр
@@ -552,7 +560,7 @@ function loop(now = performance.now()) {
 // тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее
 let shadowKey = '', shadowAt = 0;
 function shadows(t) {
-  let k = `${ager.age}|${state.lens}|${state.clothFade > 0.5}|${lab && lab.active ? lab.scenario && lab.scenario.id : ''}`;
+  let k = `${ager.age}|${ager.fem}|${state.lens}|${state.clothFade > 0.5}|${lab && lab.active ? lab.scenario && lab.scenario.id : ''}`;
   for (const s of structures.values()) if (s.meshes[0].castShadow) k += s.id[0] + s.id.length;
   if (k !== shadowKey || t - shadowAt > (poser.on ? (perf.level === 'high' ? 0.03 : 0.06) : 0.6)) { shadowKey = k; shadowAt = t; renderer.shadowMap.needsUpdate = true; }
 }
@@ -603,8 +611,10 @@ function portrait(s, cv) {
   ager.flush();
   const others = scene.children.filter((o) => !o.isLight && o !== body.root && o !== studio.key.target).map((o) => [o, o.visible]);
   others.forEach(([o]) => (o.visible = false));
-  body.clothes.visible = false;
-  for (const q of structures.values()) { for (const m of q.meshes) { m.visible = q === s; m.castShadow = q === s; } for (const e of q.extras) e.visible = false; }
+  const worn = s.id === 'skin', fade = body.clothMats.map((m) => [m.opacity, m.depthWrite]);
+  body.clothes.visible = worn;
+  if (worn) for (const m of body.clothMats) { m.opacity = 1; m.depthWrite = true; m.userData.lens.value = 0; }
+  for (const q of structures.values()) { for (const m of q.meshes) { m.visible = q === s && meshOn(m); m.castShadow = m.visible; } for (const e of q.extras) e.visible = false; }
   const keep = [...s.materials].map((m) => [m, m.opacity, m.userData.lens.value]);
   for (const [m] of keep) { m.opacity = m.userData.baseOpacity; m.userData.lens.value = 0; }
   setHighlight(s, 0);
@@ -623,7 +633,7 @@ function portrait(s, cv) {
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, canvas.width / pr, canvas.height / pr);
   others.forEach(([o, v]) => (o.visible = v));
-  body.clothes.visible = true;
+  body.clothMats.forEach((m, i) => ([m.opacity, m.depthWrite] = fade[i])); body.clothes.visible = state.clothFade > 0.005;
   for (const [m, op, l] of keep) { m.opacity = op; m.userData.lens.value = l; }
   for (const q2 of structures.values()) applyMaterials(q2);
   renderer.shadowMap.needsUpdate = true;
@@ -637,7 +647,7 @@ function photo() {
   g.addColorStop(0, '#46536a'); g.addColorStop(0.5, '#222936'); g.addColorStop(1, '#0d1016');
   x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(canvas, 0, 0);
   if (state.lens) { x.strokeStyle = '#8fdcff'; x.lineWidth = 3 * k; x.beginPath(); x.arc(lensAt.x * k, lensAt.y * k, lensAt.r * k, 0, 7); x.stroke(); }
-  const title = zoo.active ? 'Кот' : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.age} ${yearsWord(ager.age)}`;
+  const title = zoo.active ? zoo.name : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.fem ? (ager.age < 18 ? 'Девочка, ' : 'Женщина, ') : ''}${ager.age} ${yearsWord(ager.age)}`;
   x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
   x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
   cv.toBlob((b) => {
@@ -666,7 +676,7 @@ window.addEventListener('resize', onResize);
 { const ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe($('#ageBar')); }
 
 // ---------------- интерфейс ----------------
-function countBySystem(id) { return [...structures.values()].filter((s) => s.systems.includes(id)).length; }
+function countBySystem(id) { return [...structures.values()].filter((s) => has(s) && s.systems.includes(id)).length; }
 function buildUI() {
   // слои
   const lay = $('#layers');
@@ -745,17 +755,17 @@ function buildUI() {
 
   // дерево структур
   const tree = $('#tree');
-  $('#structCount').textContent = `(${structures.size})`;
+  $('#structCount').textContent = `(${[...structures.values()].filter(has).length})`;
   for (const sys of SYSTEMS) {
     const list = [...structures.values()].filter((s) => s.systems[0] === sys.id);
     if (!list.length) continue;
     const d = document.createElement('details');
-    d.innerHTML = `<summary><span class="dot" style="background:${sys.color}"></span>${sys.name}<small>${list.length}</small></summary><ul></ul>`;
+    d.innerHTML = `<summary><span class="dot" style="background:${sys.color}"></span>${sys.name}<small data-sys="${sys.id}">${list.filter(has).length}</small></summary><ul></ul>`;
     const ul = d.querySelector('ul');
     for (const s of list) {
       const li = document.createElement('li');
       li.textContent = s.data.name;
-      li.dataset.id = s.id;
+      li.dataset.id = s.id; if (s.data.sex) li.classList.add('only-f');
       li.onclick = () => { select(s.id); closeLeftOnMobile(); };
       ul.appendChild(li);
     }
@@ -764,6 +774,9 @@ function buildUI() {
 
   buildLabels();
   setupSearch();
+  $('#sexBtn').onclick = () => setSex(!ager.fem);
+  $('#sexInfo').innerHTML = `<h4>Чем отличается женский организм</h4>${WOMAN_FACTS.map(([k, t]) => `<p><b>${k}.</b> ${t}</p>`).join('')}<button class="btn wide" data-uterus>Показать матку и яичники</button><p class="note">${WOMAN_NOTE}</p>`;
+  $('#sexInfo [data-uterus]').onclick = () => { select('uterus', null, { fly: false }); setIsolate('uterus'); };
   refresh();
 }
 function updateLayerUI() {
@@ -788,7 +801,7 @@ function setupSearch() {
     results = index
       .map((it) => {
         const nameHit = norm(it.s.data.name).indexOf(q);
-        const any = it.keys.some((k) => k.includes(q));
+        const any = has(it.s) && it.keys.some((k) => k.includes(q));
         return any ? { s: it.s, score: nameHit === 0 ? 0 : nameHit > 0 ? 1 : 2 } : null;
       })
       .filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 10).map((r) => r.s);
@@ -834,7 +847,7 @@ function renderInfo() {
     return `<div class="info-sec ${cls}"><h5>${FIELD_LABELS[key]}</h5>${body}</div>`;
   };
   const pic = state.portraitOf !== s.id;
-  const related = (d.related || []).filter((r) => structures.has(r));
+  const related = (d.related || []).filter((r) => structures.has(r) && has(structures.get(r)));
   const old = pic ? null : $('#infoPic');
   box.innerHTML = `
     <div class="info-pic" style="--c:${SYS[s.systems[0]].color}"><canvas id="infoPic" width="640" height="380" role="img" aria-label="${esc(d.name)}: отдельное изображение"></canvas></div>
@@ -901,9 +914,28 @@ function applyLayers(on, skin = 1, muscle = 1) {
   setSkinOpacity(skin); setMuscleOpacity(muscle);
   refresh();
 }
-// режим разработчика: новые танцы и болезни в лаборатории и вкладка с котом
+// мужская или женская модель
+function setSex(fem) {
+  if (!ager || ager.fem === fem) return;
+  if (!fem) { for (const k of ['isolate', 'selected']) if (state[k] && !has2(state[k])) { state.isolate = null; select(null); } }
+  lab.refit(fem ? 'f' : 'm', () => { ager.set(ager.age, { now: true, sex: fem ? 'f' : 'm' }); poser.setFem(fem); });
+  body.clothMats[0].color.set(fem ? '#a8566f' : '#3f6e8c');
+  document.body.classList.toggle('fem', fem);
+  const b = $('#sexBtn'); b.querySelector('span').textContent = fem ? 'Женщина' : 'Мужчина'; b.setAttribute('aria-pressed', fem); b.classList.toggle('on', fem);
+  $('#sexInfo').hidden = !fem;
+  $('#ageRange').setAttribute('aria-label', fem ? 'Возраст женщины' : 'Возраст человека');
+  document.querySelectorAll('.layer').forEach((q) => (q.querySelector('.count').textContent = countBySystem(q.dataset.id)));
+  document.querySelectorAll('.tree small[data-sys]').forEach((q) => (q.textContent = [...structures.values()].filter((s) => has(s) && s.systems[0] === q.dataset.sys).length));
+  $('#structCount').textContent = `(${[...structures.values()].filter(has).length})`;
+  state.portraitOf = null;
+  setAge(ager.age, { now: true }); refresh(); renderInfo();
+  applyVisibilityImmediate(); wake(2000);
+}
+const has2 = (id) => !structures.get(id).data.sex;
+// режим разработчика: новые танцы и болезни в лаборатории, женская модель и вкладка с животными
 function onDev(on) {
-  $('#zooTab').hidden = !on;
+  $('#zooTab').hidden = !on; $('#sexBtn').hidden = !on;
+  if (!on) setSex(false);
   document.body.classList.toggle('dev', on);
   if (!on && zoo.active) switchView('atlas');
   lab.setDev(on);
@@ -925,4 +957,4 @@ initQuiz($('#quiz'), {
 });
 
 // для отладки и автоматической проверки
-window.HB = { perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

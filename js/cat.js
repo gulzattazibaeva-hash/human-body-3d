@@ -4,6 +4,9 @@
 //  мелкое. Форма — та же «лепка», что и у человека (sculpt.js).
 //  Мягкие органы получаются из человеческих: животом вниз и по размеру
 //  кошачьего тела. Кости, сосуды и нервы построены отдельно.
+//  buildPet собирает любого четвероногого по описанию (CAT здесь, DOG в
+//  dog.js): всё внутреннее задано в осях кота, а S.warp переносит его
+//  в тело другого зверя.
 // =============================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +16,7 @@ import { dress } from './look.js';
 
 // ---------------- форма тела ----------------
 const TAIL = [[0, 0.512, -0.385], [0, 0.497, -0.48], [0, 0.44, -0.585], [0, 0.4, -0.69], [0, 0.425, -0.79], [0, 0.5, -0.86], [0, 0.585, -0.87]];
-const tailC = new THREE.CatmullRomCurve3(TAIL.map((p) => V(...p)));
+export const tailC = new THREE.CatmullRomCurve3(TAIL.map((p) => V(...p)));
 const tailF = chain(Array.from({ length: 23 }, (_, i) => { const t = i / 22, p = tailC.getPointAt(t); return [p.x, p.y, p.z, 0.03 - 0.013 * t]; }));
 const neckF = chain([[0, 0.49, 0.2, 0.082], [0, 0.565, 0.3, 0.066], [0, 0.625, 0.375, 0.056]]);
 const foreF = chain([[0.058, 0.44, 0.2, 0.052], [0.066, 0.315, 0.158, 0.037], [0.062, 0.2, 0.176, 0.026], [0.06, 0.115, 0.19, 0.0215], [0.06, 0.04, 0.203, 0.0215]]);
@@ -49,28 +52,28 @@ export function catSDF(X, y, z) {
   }
   return d;
 }
-const grad = (f, x, y, z) => { const e = 0.002, a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+export const grad = (f, x, y, z) => { const e = 0.002, a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
 // всё внутреннее остаётся под шерстью
-function fit(g, gap) {
+function fit(g, gap, sdf) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) for (let k = 0; k < 4; k++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = catSDF(x, y, z) + gap;
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = sdf(x, y, z) + gap;
     if (d <= 0) break;
-    const n = grad(catSDF, x, y, z); p.setXYZ(i, x - n[0] * d, y - n[1] * d, z - n[2] * d);
+    const n = grad(sdf, x, y, z); p.setXYZ(i, x - n[0] * d, y - n[1] * d, z - n[2] * d);
   }
   return g;
 }
 
 // ---------------- окрасы ----------------
 const C = (h) => new THREE.Color(h);
-export const COATS = [
+const COATS = [
   { id: 'tabby', name: 'Полосатый', dot: '#8d7a62', base: '#8f7b62', dark: '#33291f', light: '#e9dfd0', eye: '#8fae3a' },
   { id: 'red', name: 'Рыжий', dot: '#d98038', base: '#d98a45', dark: '#a8501c', light: '#fbe9d2', eye: '#d79a2b' },
-  { id: 'black', name: 'Чёрный', dot: '#26262b', base: '#1b1b1f', dark: '#101013', light: '#222227', eye: '#e2b52e' },
+  { id: 'black', nose: '#3a2b2c', name: 'Чёрный', dot: '#26262b', base: '#1b1b1f', dark: '#101013', light: '#222227', eye: '#e2b52e' },
   { id: 'white', name: 'Белый', dot: '#f3f1ec', base: '#f0ede7', dark: '#e6e2da', light: '#fbfaf7', eye: '#5aa7e0' },
-  { id: 'siam', name: 'Сиамский', dot: '#d8c4a6', base: '#dcc9ad', dark: '#3a2a22', light: '#efe3d0', eye: '#4a9be8' },
+  { id: 'siam', nose: '#4a332d', name: 'Сиамский', dot: '#d8c4a6', base: '#dcc9ad', dark: '#3a2a22', light: '#efe3d0', eye: '#4a9be8' },
 ];
-function paint(g, coat) {
+function paintCat(g, coat) {
   const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3), base = C(coat.base), dark = C(coat.dark), light = C(coat.light), pink = C('#d98f88'), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i), w = fbm(x * 14, y * 14, z * 14, 3) - 0.5, tail = z < -0.42 && y > 0.33;
@@ -102,56 +105,72 @@ function paint(g, coat) {
 }
 
 // ---------------- движение: дыхание, сердце, хвост, голова ----------------
-const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 } };
-const MOVE = `
+const f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(', ')})`, f1 = (x) => x.toFixed(4);
+// M: heart — центр сердца, eyeY, br — где дышит грудь [z0, z1, z2, z3, y0, y1], tail — [начало, длина],
+// o — где поворачивается голова, hz и hy — где она начинается, big — насколько крупнее, shift — куда сдвинута
+const moveCode = (M) => `
 uniform vec2 uTail, uHead; uniform float uBr, uBeat, uEye;
 vec3 catTurn(vec3 v, float w) { float a = uHead.x * w, b = uHead.y * w, c = cos(a), s = sin(a); v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz; v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z); return v; }
-float catHead(vec3 p) { return smoothstep(0.28, 0.40, p.z) * smoothstep(0.50, 0.60, p.y); }
+float catHead(vec3 p) { return smoothstep(${f1(M.hz[0])}, ${f1(M.hz[1])}, p.z) * smoothstep(${f1(M.hy[0])}, ${f1(M.hy[1])}, p.y); }
 vec3 catMove(vec3 p) {
 #ifdef CAT_HEART
-  vec3 hc = vec3(0.004, 0.415, 0.145); p = hc + (p - hc) * (1.0 + 0.07 * uBeat);
+  vec3 hc = ${f3(M.heart)}; p = hc + (p - hc) * (1.0 + 0.07 * uBeat);
 #endif
 #ifdef CAT_EYE
-  p.y = 0.6795 + (p.y - 0.6795) * uEye; p.z -= (1.0 - uEye) * 0.006;
+  p.y = ${f1(M.eyeY)} + (p.y - ${f1(M.eyeY)}) * uEye; p.z -= (1.0 - uEye) * 0.006;
 #endif
-  float b = smoothstep(-0.16, 0.02, p.z) * (1.0 - smoothstep(0.2, 0.34, p.z)) * smoothstep(0.30, 0.38, p.y);
-  p.x *= 1.0 + uBr * 0.05 * b; p.y -= uBr * 0.007 * b * smoothstep(0.5, 0.36, p.y);
-  float s = clamp((-0.40 - p.z) / 0.47, 0.0, 1.0); p.x += uTail.x * s * s; p.y += uTail.y * s * s;
-  vec3 o = vec3(0.0, 0.62, 0.36); float w = catHead(p); return o + catTurn(p - o, w) * (1.0 + 0.2 * w);
+  float b = smoothstep(${f1(M.br[0])}, ${f1(M.br[1])}, p.z) * (1.0 - smoothstep(${f1(M.br[2])}, ${f1(M.br[3])}, p.z)) * smoothstep(${f1(M.br[4])}, ${f1(M.br[5])}, p.y);
+  p.x *= 1.0 + uBr * 0.05 * b; p.y -= uBr * 0.007 * b * smoothstep(${f1(M.br[5] + 0.12)}, ${f1(M.br[5] - 0.02)}, p.y);
+  float s = clamp((${f1(M.tail[0])} - p.z) / ${f1(M.tail[1])}, 0.0, 1.0); p.x += uTail.x * s * s; p.y += uTail.y * s * s;
+  vec3 o = ${f3(M.o)}; float w = catHead(p); return o + catTurn(p - o, w) * (1.0 + ${f1(M.big)} * w) + ${f3(M.shift || [0, 0, 0])} * w;
 }`;
-const wire = (sh) => {
-  Object.assign(sh.uniforms, U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + MOVE)
-    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = catTurn(objectNormal, catHead(position));')
-    .replace('#include <project_vertex>', 'transformed = catMove(transformed);\n#include <project_vertex>');
-};
-function patch(m) {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); wire(sh); };
-  m.customProgramCacheKey = () => key + '|cat';
-  return m;
-}
-const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + MOVE).replace('#include <project_vertex>', 'transformed = catMove(transformed);\n#include <project_vertex>'); };
-// то же движение на процессоре — для подписей
-export function catPoint(p) {
-  const s = Math.min(1, Math.max(0, (-0.4 - p.z) / 0.47)); p.x += U.uTail.value.x * s * s; p.y += U.uTail.value.y * s * s;
-  const w = smoothstep(0.28, 0.4, p.z) * smoothstep(0.5, 0.6, p.y), a = U.uHead.value.x * w, b = U.uHead.value.y * w;
-  const x = p.x, y = p.y - 0.62, z = p.z - 0.36, y1 = Math.cos(b) * y - Math.sin(b) * z, z1 = Math.sin(b) * y + Math.cos(b) * z;
-  const k = 1 + 0.2 * w; // голова чуть крупнее
-  return p.set((Math.cos(a) * x + Math.sin(a) * z1) * k, 0.62 + y1 * k, 0.36 + (Math.cos(a) * z1 - Math.sin(a) * x) * k);
-}
 
 // ---------------- сборка ----------------
-export const buildCat = async ({ structures, step }) => {
-  const group = new THREE.Group(), parts = new Map(), mats = [];
+export const buildPet = async (S, { structures, step }) => {
+  const group = new THREE.Group(), parts = new Map(), mats = [], sdf = S.sdf, M0 = S.move;
+  const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 } }, MOVE = moveCode(M0);
+  function patch(m) {
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = function (sh, r) {
+      prev.call(this, sh, r); Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + MOVE)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = catTurn(objectNormal, catHead(position));')
+        .replace('#include <project_vertex>', 'transformed = catMove(transformed);\n#include <project_vertex>');
+    };
+    m.customProgramCacheKey = () => key + '|' + S.id;
+    return m;
+  }
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + MOVE).replace('#include <project_vertex>', 'transformed = catMove(transformed);\n#include <project_vertex>'); };
+  depth.customProgramCacheKey = () => 'pet-depth-' + S.id;
+  // то же движение на процессоре — для подписей
+  function point(p) {
+    const s = Math.min(1, Math.max(0, (M0.tail[0] - p.z) / M0.tail[1])); p.x += U.uTail.value.x * s * s; p.y += U.uTail.value.y * s * s;
+    const w = smoothstep(M0.hz[0], M0.hz[1], p.z) * smoothstep(M0.hy[0], M0.hy[1], p.y), a = U.uHead.value.x * w, b = U.uHead.value.y * w, o = M0.o, h = M0.shift || [0, 0, 0];
+    const x = p.x, y = p.y - o[1], z = p.z - o[2], y1 = Math.cos(b) * y - Math.sin(b) * z, z1 = Math.sin(b) * y + Math.cos(b) * z, k = 1 + M0.big * w;
+    return p.set((Math.cos(a) * x + Math.sin(a) * z1) * k + h[0] * w, o[1] + y1 * k + h[1] * w, o[2] + (Math.cos(a) * z1 - Math.sin(a) * x) * k + h[2] * w);
+  }
+  // из осей кота — в тело этого зверя; нормаль поворачивается вместе с поверхностью
+  function warpGeo(g) {
+    const p = g.attributes.position, n = g.attributes.normal, W = S.warp, e = 0.0015;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = W(x, y, z);
+      const A = W(x + e, y, z).map((v, k) => (v - q[k]) / e), B = W(x, y + e, z).map((v, k) => (v - q[k]) / e), D = W(x, y, z + e).map((v, k) => (v - q[k]) / e);
+      const c = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], a = c(B, D), b = c(D, A), d = c(A, B), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+      const r = [0, 1, 2].map((k) => a[k] * nx + b[k] * ny + d[k] * nz), l = Math.hypot(...r) || 1;
+      p.setXYZ(i, ...q); n.setXYZ(i, r[0] / l, r[1] / l, r[2] / l);
+    }
+    return g;
+  }
   const mat = (kind, o = {}) => {
     const m = kind === 'cloth' || kind === 'bone' || kind === 'plain' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, ...o }) : new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, ...o });
     dress(m, kind); patch(m); mats.push(m); m.userData.base = m.opacity; return m;
   };
   // id, слой, геометрия (в осях кота), материал
-  function part(id, layer, g, m, { gap = 0.006, at = null } = {}) {
-    if (gap) fit(g, gap);
+  function part(id, layer, g, m, { gap = 0.006, at = null, raw = false } = {}) {
+    if (S.drop && S.drop.has(id)) return null;
+    if (S.warp && !raw) { warpGeo(g); if (at) at = S.warp(...at); }
+    if (gap) fit(g, gap, sdf);
     if (!g.attributes.color && m.vertexColors) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
     const o = new THREE.Mesh(g, m); o.userData.cid = id; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.customDepthMaterial = depth;
     if (!['fur', 'muscles'].includes(layer)) o.userData.perf = true; // тонкое не упрощаем
@@ -171,9 +190,9 @@ export const buildCat = async ({ structures, step }) => {
   const mirror = (f) => [1, -1].flatMap((s) => f(s));
 
   // ---- шерсть ----
-  await step('Лепим кота…');
-  const box = [0, -0.012, -0.93, 0.156, 0.84, 0.57];
-  const fine = toGeo(mesh(catSDF, box, 0.0062, { cutX0: true }), 0), rough = toGeo(mesh(catSDF, box, 0.0105, { cutX0: true }), 0);
+  await step(S.wait);
+  const box = S.box, H = S.cell || 1;
+  const fine = toGeo(mesh(sdf, box, 0.0062 * H, { cutX0: true }), 0), rough = toGeo(mesh(sdf, box, 0.0105 * H, { cutX0: true }), 0);
   await step('Расчёсываем шерсть…');
   const furM = mat('plain', { vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 });
   { // мелкие ворсинки прямо на поверхности, поэтому кот пушистый и на простой графике
@@ -186,7 +205,7 @@ export const buildCat = async ({ structures, step }) => {
     };
     furM.customProgramCacheKey = () => key + '|fur';
   }
-  const skin = part('fur', 'fur', fine, furM, { gap: 0, at: [0, 0.57, -0.1] }); skin.userData.fur = true;
+  const skin = part('fur', 'fur', fine, furM, { gap: 0, at: S.furAt, raw: true }); skin.userData.fur = true;
   // слои меха: одна сетка рисуется много раз, каждый слой чуть выше и реже
   const shells = new THREE.InstancedBufferGeometry(); shells.index = rough.index; for (const k in rough.attributes) shells.setAttribute(k, rough.attributes[k]);
   const MAX = 13; shells.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(MAX).map((_, i) => (i + 1) / MAX), 1)); shells.instanceCount = MAX;
@@ -198,54 +217,46 @@ export const buildCat = async ({ structures, step }) => {
       prev.call(this, sh, r); sh.uniforms.uSpread = uN;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float shell; varying float vS; varying vec3 vF; uniform float uSpread;')
         .replace('#include <begin_vertex>', `vS = min(1.0, shell * uSpread);
-float hd = smoothstep(0.36, 0.42, position.z) * smoothstep(0.58, 0.62, position.y), pw = smoothstep(0.02, 0.12, position.y);
-float len = 0.0125 * mix(1.0, 0.42, hd) * mix(0.3, 1.0, pw) * (1.0 - 0.75 * smoothstep(0.47, 0.5, position.z) * step(0.6, position.y));
-if (length(vec2(abs(position.x) - 0.0325, position.y - 0.6795)) < 0.0185 && position.z > 0.45) len = 0.0;
-vec3 lay = position.y > 0.2 && position.z > 0.36 ? vec3(0.0, -0.25, -0.9) : vec3(0.0, -0.75, -0.65);
+${S.furLen}
 vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = position; if (len == 0.0) vS = 2.0;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vS; varying vec3 vF;\nfloat fh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }')
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 q = vF * 330.0; float hh = fh(floor(q)); vec3 c3 = fract(q) - 0.5; if (vS > 1.5 || hh < vS * 0.92 + dot(c3, c3) * vS * 0.7) discard; diffuseColor.rgb *= 0.62 + 0.55 * vS + 0.22 * (hh - 0.5);');
     };
-    shellM.customProgramCacheKey = () => 'cat-shell';
+    shellM.customProgramCacheKey = () => S.id + '-shell';
   }
   const fuzz = new THREE.Mesh(shells, shellM); fuzz.frustumCulled = false; fuzz.receiveShadow = true; fuzz.userData.fur = true; fuzz.raycast = () => {}; group.add(fuzz);
 
   // мордочка: глаза, нос, рот, усы, когти
   const iris = document.createElement('canvas'); iris.width = iris.height = 128; const irisT = new THREE.CanvasTexture(iris); irisT.colorSpace = THREE.SRGBColorSpace;
   const eyeM = mat('plain', { map: irisT, roughness: 0.08, envMapIntensity: 1.6 }); eyeM.defines = { ...eyeM.defines, CAT_EYE: '' };
-  for (const s of [1, -1]) {
-    const g = new THREE.SphereGeometry(0.0152, 28, 20), n = V(s * 0.3, 0.02, 1).normalize(), r = V(1, 0, 0).addScaledVector(n, -n.x).normalize(), u = V(0, 0, 0).crossVectors(n, r), p = g.attributes.position, uv = g.attributes.uv, q = V(0, 0, 0);
-    for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i); const f = q.dot(n) > 0; const a = q.dot(r), b = q.dot(u), l = f ? 0.0304 : Math.hypot(a, b) * 2.05 || 1; uv.setXY(i, 0.5 + a / l, 0.5 + b / l); }
-    g.translate(s * 0.0325, 0.6795, 0.4735); part('eyes', 'face', g, eyeM, { gap: 0 });
-  }
+  // глазное яблоко: радужка смотрит вперёд и чуть в сторону
+  const eye = (x, y, z, r, out) => { for (const s of [1, -1]) {
+    const g = new THREE.SphereGeometry(r, 28, 20), n = V(s * out, 0.02, 1).normalize(), a1 = V(1, 0, 0).addScaledVector(n, -n.x).normalize(), u = V(0, 0, 0).crossVectors(n, a1), p = g.attributes.position, uv = g.attributes.uv, q = V(0, 0, 0);
+    for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i); const f = q.dot(n) > 0, a = q.dot(a1), b = q.dot(u), l = f ? r * 2 : Math.hypot(a, b) * 2.05 || 1; uv.setXY(i, 0.5 + a / l, 0.5 + b / l); }
+    g.translate(s * x, y, z); part('eyes', 'face', g, eyeM, { gap: 0, raw: true });
+  } };
   const noseM = mat('plain', { color: '#c9807c', roughness: 0.4 });
-  const ng = ball(0, 0.6475, 0.5125, 0.0082, 0.0055, 0.0062); { const p = ng.attributes.position; for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - 0.642) / 0.011; p.setX(i, p.getX(i) * (0.45 + 0.75 * Math.max(0, k))); } ng.computeVertexNormals(); }
-  part('nose', 'face', ng, noseM, { gap: 0 });
   const dark = mat('plain', { color: '#3a2420', roughness: 0.8 });
-  const onFace = (x, y) => { let a = 0.44, b = 0.54; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (catSDF(x, y, m) < 0) a = m; else b = m; } return [x, y, a + 0.0002]; };
-  part('mouth', 'face', merge([tube([onFace(0, 0.643), onFace(0, 0.637), onFace(0, 0.631)], 0.0008), ...mirror((s) => [tube([onFace(0, 0.6305), onFace(s * 0.006, 0.627), onFace(s * 0.013, 0.6265), onFace(s * 0.02, 0.63)], 0.0008)])]), dark, { gap: 0 });
-  const wh = [], R = rng(4);
-  for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const row = i % 3, c = Math.floor(i / 3), a = onFace(s * (0.013 + c * 0.0045), 0.64 - row * 0.0045), l = 0.075 + R() * 0.03; wh.push(tube([a, [a[0] + s * l * 0.5, a[1] + 0.012 - row * 0.009, a[2] + 0.012], [a[0] + s * l, a[1] + 0.004 - row * 0.02, a[2] - 0.012]], (t) => 0.0011 * (1 - t * 0.8), 4, { radial: 5 })); }
-  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const a = onFace(s * (0.024 + i * 0.006), 0.7); wh.push(tube([a, [a[0] + s * 0.012, 0.725, a[2] + 0.012], [a[0] + s * 0.025, 0.742, a[2] + 0.008]], (t) => 0.0009 * (1 - t * 0.8), 4, { radial: 5 })); }
-  part('whiskers', 'face', merge(wh), mat('plain', { color: '#f6f4ef', roughness: 0.4 }), { gap: 0, at: [0.07, 0.64, 0.505] });
+  const kit = { part, mat, tube, ball, merge, mirror, eye, noseM, dark, V, sdf };
+  S.face(kit);
 
   // ---- мышцы: слой чуть глубже шерсти, поделён на группы бороздами ----
   await step('Добавляем мышцы…');
-  const SEED = [['mJaw', 0.045, 0.655, 0.425], ['mNeck', 0.04, 0.565, 0.31], ['mShoulder', 0.095, 0.45, 0.2], ['mArm', 0.066, 0.31, 0.16], ['mFore', 0.06, 0.16, 0.18], ['mChest', 0.02, 0.35, 0.22], ['mBack', 0.03, 0.56, 0.0], ['mBack', 0.03, 0.56, -0.17], ['mLat', 0.095, 0.47, 0.06], ['mAbs', 0.06, 0.4, -0.12], ['mAbs', 0.03, 0.36, 0.03], ['mAbs', 0.085, 0.46, -0.13], ['mGlute', 0.075, 0.53, -0.32], ['mThigh', 0.1, 0.4, -0.26], ['mThigh', 0.09, 0.33, -0.23], ['mHam', 0.085, 0.4, -0.37], ['mCalf', 0.075, 0.22, -0.3], ['mTail', 0, 0.48, -0.5], ['mTail', 0, 0.4, -0.69], ['mTail', 0, 0.52, -0.87]];
-  const mm = mesh((x, y, z) => catSDF(x, y, z) + 0.0075 - 0.0055 * smoothstep(0.4, 0.46, z) * smoothstep(0.56, 0.6, y), box, 0.0062, { cutX0: true });
+  const SEED = S.warp ? SEEDS.map(([id, ...p]) => [id, ...S.warp(...p)]) : SEEDS;
+  const mm = mesh((x, y, z) => sdf(x, y, z) + 0.0075 - 0.0055 * S.thin(y, z), box, 0.0062 * H, { cutX0: true });
   { // борозды между группами
     const P = mm.P, N = mm.N, own = new Int16Array(P.length / 3), col = new Float32Array(P.length), uv = new Float32Array(P.length / 3 * 2);
     for (let i = 0; i < own.length; i++) {
       const o = i * 3, x = P[o], y = P[o + 1], z = P[o + 2]; let a = 9, b = 9, k = 0;
       SEED.forEach((s, q) => { const d = Math.hypot(x - s[1], y - s[2], z - s[3]); if (d < a) { if (SEED[k][0] !== s[0]) b = a; a = d; k = q; } else if (d < b && SEED[k][0] !== s[0]) b = d; });
-      own[i] = k; const e = smoothstep(0, 0.022, b - a), tendon = Math.max(smoothstep(0.12, 0.07, y), smoothstep(0.17, 0.13, y) * (z < -0.33 ? 1 : 0));
+      own[i] = k; const e = smoothstep(0, 0.022, b - a), tendon = S.tendon(y, z);
       for (let q = 0; q < 3; q++) P[o + q] -= N[o + q] * 0.0035 * (1 - e);
-      const c = C(y > 0.728 && z > 0.36 ? '#d9b3a2' : tendon > 0.5 ? '#d8c4b0' : '#b8443c'), sh = 0.55 + 0.45 * e; col[o] = c.r * sh; col[o + 1] = c.g * sh; col[o + 2] = c.b * sh;
+      const c = C(S.ear(x, y, z) ? '#d9b3a2' : tendon > 0.5 ? '#d8c4b0' : '#b8443c'), sh = 0.55 + 0.45 * e; col[o] = c.r * sh; col[o + 1] = c.g * sh; col[o + 2] = c.b * sh;
       const L = y < 0.34 ? [y * 6, (Math.atan2(x - 0.066, z - (z > 0 ? 0.18 : -0.29))) * 1.1] : [z * 5, Math.atan2(x, y - 0.46) * 2]; uv[i * 2] = 9 + L[0]; uv[i * 2 + 1] = L[1];
     }
     const by = {}; for (let i = 0; i < mm.idx.length; i += 3) (by[SEED[own[mm.idx[i]]][0]] ||= []).push(mm.idx[i], mm.idx[i + 1], mm.idx[i + 2]);
     const M = mat('muscle', { vertexColors: true, roughness: 0.5, clearcoat: 0.35 });
-    for (const id in by) { const s = SEED.find((q) => q[0] === id); part(id, 'muscles', toGeo(mm, 0, by[id], { color: { a: col, n: 3 }, uv: { a: uv, n: 2 } }), M, { gap: 0, at: [s[1], s[2], s[3]] }); }
+    for (const id in by) { const s = SEED.find((q) => q[0] === id); part(id, 'muscles', toGeo(mm, 0, by[id], { color: { a: col, n: 3 }, uv: { a: uv, n: 2 } }), M, { gap: 0, at: [s[1], s[2], s[3]], raw: true }); }
   }
 
   // ---- скелет ----
@@ -253,24 +264,8 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
   const boneM = mat('bone', { color: '#e8dcc2', roughness: 0.7 });
   const bone = (id, list, o) => part(id, 'skeleton', merge(list), boneM, { gap: 0.0045, ...o });
   const long = (a, b, r, e = 1.7, bend = 0) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + bend]; return tube([a, m, b], (t) => r * (1 + (e - 1) * (Math.exp(-t * 11) + Math.exp(-(1 - t) * 11))), 7); };
-  const skull = toGeo(mesh((x, y, z) => {
-    let d = smin(ell(x, y, z, 0, 0.68, 0.405, 0.044, 0.04, 0.052), ell(x, y, z, 0.008, 0.653, 0.466, 0.0165, 0.0165, 0.033), 0.02);
-    d = smin(d, ell(x, y, z, 0.042, 0.659, 0.437, 0.0065, 0.0065, 0.034), 0.012);
-    d = smin(d, ell(x, y, z, 0.018, 0.672, 0.436, 0.03, 0.03, 0.03), 0.012);
-    d = smax(d, -ell(x, y, z, 0.033, 0.6775, 0.46, 0.0185, 0.0175, 0.028), 0.003);
-    d = smax(d, -ell(x, y, z, 0.0042, 0.6555, 0.499, 0.0038, 0.0055, 0.009), 0.002);
-    return d;
-  }, [0, 0.61, 0.33, 0.066, 0.735, 0.52], 0.0036, { cutX0: true }), 0);
-  bone('cSkull', mirror((s) => [tube(Array.from({ length: 13 }, (_, i) => { const a = -0.9 + i / 12 * 4.9; return [s * (0.0325 + Math.cos(a) * 0.0185), 0.678 + Math.sin(a) * 0.0175, 0.4655 - Math.cos(a) * 0.011]; }), 0.0021)]), { gap: 0.001 });
-  { // глубина глазниц и носа — тёмная
-    const p = skull.attributes.position, a = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i), k = Math.max(smoothstep(0.0165, 0.011, Math.hypot(x - 0.0325, y - 0.678)) * smoothstep(0.418, 0.426, z) * smoothstep(0.462, 0.452, z), smoothstep(0.0055, 0.003, Math.hypot(x - 0.0042, y - 0.6555)) * smoothstep(0.485, 0.49, z)); a.fill(1 - 0.72 * k, i * 3, i * 3 + 3); }
-    skull.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  }
-  part('cSkull', 'skeleton', skull, mat('bone', { color: '#e8dcc2', roughness: 0.7, vertexColors: true }), { gap: 0.003, at: [0, 0.7, 0.41] });
-  bone('cJaw', [tube([[0.036, 0.655, 0.405], [0.034, 0.633, 0.412], [0.022, 0.627, 0.455], [0.007, 0.6255, 0.488], [-0.007, 0.6255, 0.488], [-0.022, 0.627, 0.455], [-0.034, 0.633, 0.412], [-0.036, 0.655, 0.405]], () => [0.0062, 0.0036], 7, { ref: [0, 1, 0] })], { gap: 0.003, at: [0.02, 0.627, 0.46] });
   const cone = (x, y, z, r, h, up) => { const g = new THREE.ConeGeometry(r, h, 8); if (!up) g.rotateX(Math.PI); g.translate(x, y, z); return g; };
-  bone('cTeeth', mirror((s) => [cone(s * 0.0095, 0.6335, 0.4905, 0.0022, 0.0125, false), cone(s * 0.0075, 0.636, 0.486, 0.0019, 0.009, true), ...[0, 1, 2].map((i) => cone(s * (0.0145 + i * 0.0035), 0.6365, 0.475 - i * 0.0095, 0.0024, 0.0065, false)), ...[0, 1, 2].map((i) => cone(s * (0.002 + i * 0.0017), 0.6385, 0.4945, 0.0008, 0.003, false))]), { gap: 0.001, at: [0.01, 0.635, 0.49] });
+  S.skull({ ...kit, bone, cone, boneM });
   // позвоночник: 7 шейных, 13 грудных, 7 поясничных, крестец, хвост
   const spine = new THREE.CatmullRomCurve3([[0, 0.648, 0.36], [0, 0.6, 0.325], [0, 0.55, 0.265], [0, 0.532, 0.19], [0, 0.534, 0.05], [0, 0.54, -0.12], [0, 0.537, -0.26], [0, 0.522, -0.36], [0, 0.508, -0.41]].map((p) => V(...p)));
   const vert = (p, t, r, l, spi, tr) => {
@@ -362,21 +357,67 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
   net('cSciat', 'nerves', yel, mirror((s) => [tube([[0, 0.54, -0.3], [s * 0.026, 0.515, -0.352], [s * 0.058, 0.45, -0.366], [s * 0.07, 0.34, -0.296], [s * 0.075, 0.24, -0.312], [s * 0.069, 0.14, -0.365], [s * 0.069, 0.045, -0.338]], (t) => 0.0036 - 0.0021 * t), tube([[s * 0.07, 0.34, -0.296], [s * 0.084, 0.28, -0.25], [s * 0.078, 0.2, -0.31]], 0.0017)]));
   net('cVagus', 'nerves', yel, mirror((s) => [tube([[s * 0.012, 0.66, 0.375], [s * 0.022, 0.6, 0.37], [s * 0.02, 0.54, 0.29], [s * 0.014, 0.49, 0.2], [s * 0.014, 0.488, 0.06], [s * 0.018, 0.465, -0.05]], 0.0018)]));
   net('cRibN', 'nerves', yel, thor.slice(1, 12).flatMap((p) => mirror((s) => [tube(Array.from({ length: 7 }, (_, j) => { const a = 0.15 + j / 6 * 2, z = p.z - 0.012 - 0.05 * Math.sin(a * 0.9), q = Math.sqrt(Math.max(0.2, 1 - ((z - 0.09) / 0.27) ** 2)); return [s * Math.sin(a) * 0.082 * q, 0.452 + Math.cos(a) * 0.082 * q, z]; }), 0.0012, 3, { radial: 5 })])), { at: [0.08, 0.47, 0.05] });
-  net('cOptic', 'nerves', yel, mirror((s) => [tube([[s * 0.0325, 0.6795, 0.462], [s * 0.016, 0.67, 0.44], [0, 0.667, 0.425]], 0.0026)]), { gap: 0 });
+  net('cOptic', 'nerves', yel, S.optic({ tube, mirror }), { gap: 0, raw: true });
 
   // ---- окрас ----
   function setCoat(id) {
-    const c = COATS.find((q) => q.id === id) || COATS[0];
-    paint(fine, c); paint(rough, c); shells.setAttribute('color', rough.attributes.color);
-    noseM.color.set(c.id === 'black' ? '#3a2b2c' : c.id === 'siam' ? '#4a332d' : '#c9807c');
+    const c = S.coats.find((q) => q.id === id) || S.coats[0];
+    S.paint(fine, c); S.paint(rough, c); shells.setAttribute('color', rough.attributes.color);
+    noseM.color.set(c.nose || '#c9807c');
     const x = iris.getContext('2d'); x.fillStyle = '#16110c'; x.fillRect(0, 0, 128, 128);
-    const g = x.createRadialGradient(64, 64, 6, 64, 64, 56), e = C(c.eye); g.addColorStop(0, '#' + e.clone().lerp(C('#fff6b0'), 0.55).getHexString()); g.addColorStop(0.6, c.eye); g.addColorStop(1, '#' + e.clone().multiplyScalar(0.4).getHexString());
+    const g = x.createRadialGradient(64, 64, 6, 64, 64, 56), e = C(c.eye); g.addColorStop(0, '#' + e.clone().lerp(C('#fff6b0'), S.slit ? 0.55 : 0.3).getHexString()); g.addColorStop(0.6, c.eye); g.addColorStop(1, '#' + e.clone().multiplyScalar(0.4).getHexString());
     x.fillStyle = g; x.beginPath(); x.arc(64, 64, 57, 0, 7); x.fill();
     x.strokeStyle = 'rgba(30,25,5,.25)'; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; x.beginPath(); x.moveTo(64 + Math.cos(a) * 16, 64 + Math.sin(a) * 16); x.lineTo(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 54); x.stroke(); }
-    x.fillStyle = '#050505'; x.beginPath(); x.ellipse(64, 64, 13, 44, 0, 0, 7); x.fill();
+    x.fillStyle = '#050505'; x.beginPath(); if (S.slit) x.ellipse(64, 64, 13, 44, 0, 0, 7); else x.arc(64, 64, 25, 0, 7); x.fill();
     x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.arc(80, 42, 8, 0, 7); x.fill();
     irisT.needsUpdate = true;
   }
-  setCoat('tabby');
-  return { group, parts, mats, U, fuzz, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
+  setCoat(S.coats[0].id);
+  return { group, parts, mats, U, point, fuzz, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
+};
+
+// ---------------- кот ----------------
+const SEEDS = [['mJaw', 0.045, 0.655, 0.425], ['mNeck', 0.04, 0.565, 0.31], ['mShoulder', 0.095, 0.45, 0.2], ['mArm', 0.066, 0.31, 0.16], ['mFore', 0.06, 0.16, 0.18], ['mChest', 0.02, 0.35, 0.22], ['mBack', 0.03, 0.56, 0.0], ['mBack', 0.03, 0.56, -0.17], ['mLat', 0.095, 0.47, 0.06], ['mAbs', 0.06, 0.4, -0.12], ['mAbs', 0.03, 0.36, 0.03], ['mAbs', 0.085, 0.46, -0.13], ['mGlute', 0.075, 0.53, -0.32], ['mThigh', 0.1, 0.4, -0.26], ['mThigh', 0.09, 0.33, -0.23], ['mHam', 0.085, 0.4, -0.37], ['mCalf', 0.075, 0.22, -0.3], ['mTail', 0, 0.48, -0.5], ['mTail', 0, 0.4, -0.69], ['mTail', 0, 0.52, -0.87]];
+export const CAT = {
+  id: 'cat', wait: 'Лепим кота…', sdf: catSDF, box: [0, -0.012, -0.93, 0.156, 0.84, 0.57], furAt: [0, 0.57, -0.1], slit: true,
+  coats: COATS, paint: paintCat,
+  move: { heart: [0.004, 0.415, 0.145], eyeY: 0.6795, br: [-0.16, 0.02, 0.2, 0.34, 0.3, 0.38], tail: [-0.4, 0.47], o: [0, 0.62, 0.36], hz: [0.28, 0.4], hy: [0.5, 0.6], big: 0.2 },
+  thin: (y, z) => smoothstep(0.4, 0.46, z) * smoothstep(0.56, 0.6, y),
+  tendon: (y, z) => Math.max(smoothstep(0.12, 0.07, y), smoothstep(0.17, 0.13, y) * (z < -0.33 ? 1 : 0)),
+  ear: (x, y, z) => y > 0.728 && z > 0.36,
+  furLen: `float hd = smoothstep(0.36, 0.42, position.z) * smoothstep(0.58, 0.62, position.y), pw = smoothstep(0.02, 0.12, position.y);
+float len = 0.0125 * mix(1.0, 0.42, hd) * mix(0.3, 1.0, pw) * (1.0 - 0.75 * smoothstep(0.47, 0.5, position.z) * step(0.6, position.y));
+if (length(vec2(abs(position.x) - 0.0325, position.y - 0.6795)) < 0.0185 && position.z > 0.45) len = 0.0;
+vec3 lay = position.y > 0.2 && position.z > 0.36 ? vec3(0.0, -0.25, -0.9) : vec3(0.0, -0.75, -0.65);`,
+  optic: ({ tube, mirror }) => mirror((s) => [tube([[s * 0.0325, 0.6795, 0.462], [s * 0.016, 0.67, 0.44], [0, 0.667, 0.425]], 0.0026)]),
+  face({ part, mat, tube, ball, merge, mirror, eye, noseM, dark, sdf }) {
+  eye(0.0325, 0.6795, 0.4735, 0.0152, 0.3);
+  const ng = ball(0, 0.6475, 0.5125, 0.0082, 0.0055, 0.0062); { const p = ng.attributes.position; for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - 0.642) / 0.011; p.setX(i, p.getX(i) * (0.45 + 0.75 * Math.max(0, k))); } ng.computeVertexNormals(); }
+  part('nose', 'face', ng, noseM, { gap: 0, raw: true });
+  const onFace = (x, y) => { let a = 0.44, b = 0.54; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (sdf(x, y, m) < 0) a = m; else b = m; } return [x, y, a + 0.0002]; };
+  part('mouth', 'face', merge([tube([onFace(0, 0.643), onFace(0, 0.637), onFace(0, 0.631)], 0.0008), ...mirror((s) => [tube([onFace(0, 0.6305), onFace(s * 0.006, 0.627), onFace(s * 0.013, 0.6265), onFace(s * 0.02, 0.63)], 0.0008)])]), dark, { gap: 0, raw: true });
+  const wh = [], R = rng(4);
+  for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const row = i % 3, c = Math.floor(i / 3), a = onFace(s * (0.013 + c * 0.0045), 0.64 - row * 0.0045), l = 0.075 + R() * 0.03; wh.push(tube([a, [a[0] + s * l * 0.5, a[1] + 0.012 - row * 0.009, a[2] + 0.012], [a[0] + s * l, a[1] + 0.004 - row * 0.02, a[2] - 0.012]], (t) => 0.0011 * (1 - t * 0.8), 4, { radial: 5 })); }
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const a = onFace(s * (0.024 + i * 0.006), 0.7); wh.push(tube([a, [a[0] + s * 0.012, 0.725, a[2] + 0.012], [a[0] + s * 0.025, 0.742, a[2] + 0.008]], (t) => 0.0009 * (1 - t * 0.8), 4, { radial: 5 })); }
+  part('whiskers', 'face', merge(wh), mat('plain', { color: '#f6f4ef', roughness: 0.4 }), { gap: 0, raw: true, at: [0.07, 0.64, 0.505] });
+  },
+  skull({ part, mat, tube, merge, mirror, bone, cone }) {
+  const skull = toGeo(mesh((x, y, z) => {
+    let d = smin(ell(x, y, z, 0, 0.68, 0.405, 0.044, 0.04, 0.052), ell(x, y, z, 0.008, 0.653, 0.466, 0.0165, 0.0165, 0.033), 0.02);
+    d = smin(d, ell(x, y, z, 0.042, 0.659, 0.437, 0.0065, 0.0065, 0.034), 0.012);
+    d = smin(d, ell(x, y, z, 0.018, 0.672, 0.436, 0.03, 0.03, 0.03), 0.012);
+    d = smax(d, -ell(x, y, z, 0.033, 0.6775, 0.46, 0.0185, 0.0175, 0.028), 0.003);
+    d = smax(d, -ell(x, y, z, 0.0042, 0.6555, 0.499, 0.0038, 0.0055, 0.009), 0.002);
+    return d;
+  }, [0, 0.61, 0.33, 0.066, 0.735, 0.52], 0.0036, { cutX0: true }), 0);
+  bone('cSkull', mirror((s) => [tube(Array.from({ length: 13 }, (_, i) => { const a = -0.9 + i / 12 * 4.9; return [s * (0.0325 + Math.cos(a) * 0.0185), 0.678 + Math.sin(a) * 0.0175, 0.4655 - Math.cos(a) * 0.011]; }), 0.0021)]), { gap: 0.001 });
+  { // глубина глазниц и носа — тёмная
+    const p = skull.attributes.position, a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i), k = Math.max(smoothstep(0.0165, 0.011, Math.hypot(x - 0.0325, y - 0.678)) * smoothstep(0.418, 0.426, z) * smoothstep(0.462, 0.452, z), smoothstep(0.0055, 0.003, Math.hypot(x - 0.0042, y - 0.6555)) * smoothstep(0.485, 0.49, z)); a.fill(1 - 0.72 * k, i * 3, i * 3 + 3); }
+    skull.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  }
+  part('cSkull', 'skeleton', skull, mat('bone', { color: '#e8dcc2', roughness: 0.7, vertexColors: true }), { gap: 0.003, at: [0, 0.7, 0.41] });
+  bone('cJaw', [tube([[0.036, 0.655, 0.405], [0.034, 0.633, 0.412], [0.022, 0.627, 0.455], [0.007, 0.6255, 0.488], [-0.007, 0.6255, 0.488], [-0.022, 0.627, 0.455], [-0.034, 0.633, 0.412], [-0.036, 0.655, 0.405]], () => [0.0062, 0.0036], 7, { ref: [0, 1, 0] })], { gap: 0.003, at: [0.02, 0.627, 0.46] });
+  bone('cTeeth', mirror((s) => [cone(s * 0.0095, 0.6335, 0.4905, 0.0022, 0.0125, false), cone(s * 0.0075, 0.636, 0.486, 0.0019, 0.009, true), ...[0, 1, 2].map((i) => cone(s * (0.0145 + i * 0.0035), 0.6365, 0.475 - i * 0.0095, 0.0024, 0.0065, false)), ...[0, 1, 2].map((i) => cone(s * (0.002 + i * 0.0017), 0.6385, 0.4945, 0.0008, 0.003, false))]), { gap: 0.001, at: [0.01, 0.635, 0.49] });
+  },
 };

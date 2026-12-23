@@ -6,19 +6,22 @@
 // =============================================================
 import * as THREE from 'three';
 import { WORN } from './age.js';
+import { initRegalia } from './regalia.js';
 
 const PAD = 0.011;
 
-export function initGear({ scene, structures, body, state }) {
+export function initGear({ scene, structures, body, state, hatY }) {
   let kit = null, look = null, head = null;
   const bare = structures.get('skin').meshes.filter((m) => m.userData.part !== 'Волосы');
-  const hairMat = structures.get('skin').meshes.find((m) => m.userData.part === 'Волосы').material;
   const group = new THREE.Group(); group.name = 'gear'; scene.add(group);
   const hats = new THREE.Group(); group.add(hats);
   const u = {};
   for (const k of ['Top', 'Bottom', 'Stripe', 'Vest', 'Apron', 'Tie']) u['u' + k] = { value: new THREE.Color() };
   u.uGlove = { value: new THREE.Vector3() };
   u.uOn = { value: new THREE.Vector4() }; // полосы, жилет, фартук, галстук
+  // исторический костюм: сапоги (высота), голые руки и ноги (высота обреза), блеск доспеха
+  u.uFx = { value: new THREE.Vector4() }; u.uOpen = { value: new THREE.Vector4() }; u.uBelly = { value: 0 }; u.uHem = { value: 0 };
+  for (const k of ['Boot', 'Collar', 'Cuff', 'Sash', 'Sleeve']) u['u' + k] = { value: new THREE.Vector4() };
 
   // ---------------- форма ----------------
   function buildUniform() {
@@ -27,18 +30,20 @@ export function initGear({ scene, structures, body, state }) {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aPart;\nvarying float vPart;\nvarying vec3 vP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPart = aPart;');
+        .replace('#include <common>', '#include <common>\nattribute float aPart;\nuniform float uBelly;\nvarying float vPart;\nvarying vec3 vP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPart = aPart;\nif (uBelly > 0.0 && aPart < 0.5 && position.z > 0.0) transformed.z += uBelly * smoothstep(0.0, 0.07, position.z) * exp(-pow((position.y - 1.07) / 0.12, 2.0) - pow(position.x / 0.15, 2.0));');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 varying float vPart; varying vec3 vP;
-uniform vec3 uTop, uBottom, uStripe, uVest, uApron, uTie, uGlove; uniform vec4 uOn;
+uniform vec3 uTop, uBottom, uStripe, uVest, uApron, uTie, uGlove; uniform float uHem; uniform vec4 uOn, uFx, uOpen, uBoot, uCollar, uCuff, uSash, uSleeve;
 float band(float y, float c, float w) { return step(abs(y - c), w); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 {
   bool torso = vPart < 0.5, arm = vPart > 0.5 && vPart < 1.5, leg = vPart > 1.5 && vPart < 2.5, hand = vPart > 2.5;
   if (hand && uGlove.x < 0.0) discard;
-  if (vP.y > 1.478 || (arm && vP.y < 0.885) || (leg && vP.y < 0.07)) discard;
+  if (vP.y > (uFx.x > 0.0 ? uFx.x : 1.478) || (arm && vP.y < 0.885) || (leg && vP.y < 0.07)) discard;
+  if (uFx.y > 0.0 && ((arm && vP.y < uFx.y) || (leg && vP.y < uFx.z))) discard;
+  if (uHem > 0.0 && !arm && !hand && vP.y < 0.955 && vP.y > uHem + 0.015) discard; // под юбкой и халатом форма не нужна
   vec3 c = (arm || vP.y > 0.965) ? uTop : uBottom;
   if (hand) c = uGlove;
   if (uOn.y > 0.5 && torso && vP.y > 1.0) c = uVest;
@@ -57,8 +62,19 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     if (vP.y < 1.13) w *= (vP.y - 1.1) / 0.03;
     if (abs(vP.x) < w) c = uTie;
   }
+  if (uOpen.w > 0.0 && torso && vP.z > 0.0 && vP.y > 0.985 && abs(vP.x) < uOpen.w + 0.02 * smoothstep(1.1, 1.4, vP.y)) c = uOpen.rgb * (abs(vP.x) < 0.0014 ? 0.65 : 1.0);
+  if (uCollar.w > 0.0 && !arm && !hand && vP.y > 1.462 && abs(vP.x) < 0.1) c = uCollar.rgb;
+  if (uCuff.w > 0.0 && arm && vP.y < 0.95) c = uCuff.rgb;
+  if (uSleeve.w > 0.0 && arm) c = uSleeve.rgb;
+  if (uSash.w > 0.0 && torso && vP.y > 0.98) { float d = vP.x - (1.2 - vP.y) * 0.62; if (vP.z < 0.0) d = vP.x - (1.2 - vP.y) * 0.5; if (abs(d) < 0.026) c = uSash.rgb * (abs(d) > 0.022 ? 0.8 : 1.0); }
+  if (uBoot.w > 0.0 && leg && vP.y < uBoot.w) c = uBoot.rgb;
   diffuseColor.rgb = c;
-}`);
+}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+if (uBoot.w > 0.0 && vPart > 1.5 && vPart < 2.5 && vP.y < uBoot.w) roughnessFactor = 0.32;
+if (uFx.w > 0.0 && vPart < 0.5) roughnessFactor = 0.34;`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+if (uFx.w > 0.0 && vPart < 0.5) metalnessFactor = uFx.w;`);
     };
     const meshes = [];
     for (const src of structures.get('skin').meshes) {
@@ -255,29 +271,40 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   }
 
   // ---------------- надеть / снять ----------------
-  const [shirtM, shortsM, shoeM] = body.clothMats;
+  const [shirtM, shortsM, shoeM, soleM, laceM, sockM] = body.clothMats;
+  const under = [soleM, laceM, sockM], under0 = under.map((m) => m.color.clone());
   const shoe0 = shoeM.color.clone();
   const own = []; body.clothes.traverse((m) => { if (m.isMesh && (m.material === shirtM || m.material === shortsM)) own.push(m); });
   function clearHats() {
     for (const m of [...hats.children]) { hats.remove(m); m.geometry.dispose(); m.material.dispose(); }
   }
+  let regal = null, belly = 0;
+  const vec = (name, c, w) => { const v = u[name].value; if (!c) return v.set(0, 0, 0, 0); const q = new THREE.Color(c); v.set(q.r, q.g, q.b, w); };
   let worn = '';
   function wear(l, o = {}) {
-    const key = `${o.mask || ''}|${!!o.noHat}`;
+    const key = `${o.mask || ''}|${!!o.noHat}|${o.hero ? o.hero.id : ''}`;
     if (l === look && key === worn) return;
     look = l; worn = key; WORN.value = 0;
     clearHats();
     group.visible = !!l;
     for (const m of own) m.visible = !l;
-    shoeM.color.copy(shoe0);
-    hairMat.userData.hatY.value = l && !o.noHat && !['none', 'phones', 'space'].includes(l.hat) ? Y0 + 0.012 : 9;
+    shoeM.color.copy(shoe0); under.forEach((m, i) => m.color.copy(under0[i]));
+    hatY.value = l && !o.noHat && !['none', 'phones', 'space', 'diadem', 'laurel'].includes(l.hat) ? Y0 + 0.012 : 9;
     if (!l) return;
     if (!kit) { kit = buildUniform(); head = measure(); }
     u.uTop.value.set(l.top); u.uBottom.value.set(l.bottom);
     u.uStripe.value.set(l.stripe || '#fff'); u.uVest.value.set(l.vest || '#000'); u.uApron.value.set(l.apron || '#fff'); u.uTie.value.set(l.tie || '#000');
     u.uOn.value.set(l.stripe ? 1 : 0, l.vest ? 1 : 0, l.apron ? 1 : 0, l.tie ? 1 : 0);
     shoeM.color.set(l.shoes);
-    if (!o.noHat) HATS[l.hat](l);
+    vec('uOpen', l.open && l.open[0], l.open && l.open[1]); vec('uBoot', l.boots && l.boots[0], l.boots && l.boots[1]);
+    vec('uCollar', l.collar, 1); vec('uCuff', l.cuff, 1); vec('uSash', l.sash, 1); vec('uSleeve', l.sleeve, 1);
+    u.uFx.value.set(o.hero ? 1.502 : 0, l.bare ? l.bare[0] : 0, l.bare ? l.bare[1] : 0, l.metal || 0);
+    u.uHem.value = l.skirt ? l.skirt[1] : 0;
+    if (o.hero) under.forEach((m, i) => m.color.set(l.shoes).multiplyScalar(i ? 0.8 : 0.55));
+    belly = u.uBelly.value = o.hero && o.hero.belly || 0;
+    if (o.hero && !regal) regal = initRegalia({ put, lathe, std, surf, hose, Y0, headMesh: bare.find((m) => m.userData.part === 'Голова и лицо'), get: () => ({ head, belly, body: bare }) });
+    if (!o.noHat) (HATS[l.hat] || regal.HATS[l.hat])(l);
+    if (o.hero) regal.dress(l, o.hero);
     if (o.mask) mask(o.mask);
     const gl = l.gloves ? new THREE.Color(l.gloves) : { r: -1, g: 0, b: 0 };
     u.uGlove.value.set(gl.r, gl.g, gl.b);
@@ -295,10 +322,17 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
     const op = state.clothFade > 0.07 ? state.clothFade : 0;
     for (const m of kit.meshes) m.visible = op > 0;
     for (const m of hats.children) if (m.userData.cloth) m.visible = op > 0.5;
-    WORN.value = group.visible && op > 0.95 ? 1 : 0;
+    WORN.value = group.visible && op > 0.95 ? (look.bare ? 2 : 1) : 0;
     kit.mat.opacity = op;
     kit.mat.depthWrite = op > 0.5;
   }
+  // тело сменило форму (мужчина ↔ женщина): у каждого свой костюм, снятый по мерке
+  const kits = {}; let who = 'm';
+  function refit(sex) {
+    if (kit) { kits[who] = [kit, head]; for (const m of kit.meshes) group.remove(m); }
+    who = sex; [kit, head] = kits[sex] || [null, null];
+    if (kit) for (const m of kit.meshes) group.add(m);
+  }
   group.visible = false;
-  return { wear, update, group, get look() { return look; } };
+  return { refit, wear, update, group, get look() { return look; } };
 }

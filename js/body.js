@@ -11,6 +11,7 @@ import {
   V, rng, interp, smoothstep, varTube, blob, ringSurface, pillow,
   paintNoise, fiberTexture, fbm, sampleCurve,
 } from './geometry.js';
+import { buildLongHair, buildUterus } from './woman.js';
 import { DATA } from './data.js';
 import { buildHead } from './face.js';
 import { fitInside } from './fit.js';
@@ -173,7 +174,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
     for (const d of sculpt.parts) add('skin', d.geo, 'skin', d.nail ? COL.nail : COL.skin, { part: d.part, anchor: d.anchor });
 
     // голова и лицо (face.js)
-    for (const d of buildHead(COL.skin)) add('skin', d.geo, d.kind, d.color, { pos: d.pos, rot: d.rot, part: d.part, anchor: d.anchor, map: d.map });
+    for (const d of buildHead(COL.skin)) add('skin', d.geo, d.kind, d.color, { pos: d.pos, rot: d.rot, part: d.part, anchor: d.anchor, map: d.map }).userData.sex = d.sex;
 
   }
 
@@ -909,6 +910,18 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
     }
   }
   root.add(clothes);
+
+  // ---- женская модель: длинные волосы, матка и яичники (видны только у неё) ----
+  add('skin', buildLongHair(), 'hair', '#ffffff', { part: 'Волосы', side: 'long' }).userData.sex = 'f';
+  {
+    const at = V(0, 0.905, -0.003), pink = '#d9808a';
+    add('uterus', buildUterus(), 'organ', pink, { pos: at, part: 'Матка', anchor: true }).userData.sex = 'f';
+    for (const s of SIDES) {
+      const side = s > 0 ? 'Левый' : 'Правый';
+      add('uterus', varTube([[s * 0.0165, 0.02, 0.0], [s * 0.03, 0.026, -0.002], [s * 0.044, 0.022, -0.006], [s * 0.053, 0.01, -0.01], [s * 0.05, 0.001, -0.012]], interp([[0, 0.0032], [0.6, 0.0036], [1, 0.0075]]), { tubular: 30, radial: 12 }), 'organ', pink, { pos: at, part: s > 0 ? 'Левая маточная труба' : 'Правая маточная труба' }).userData.sex = 'f';
+      add('uterus', blob(0.0085, 0.0135, 0.0075, () => {}), 'organ', '#f0c9a4', { pos: V(s * 0.043, 0.904, -0.012), rot: [0, 0, s * 0.5], part: side + ' яичник' }).userData.sex = 'f';
+    }
+  }
 
   // ---- всё внутреннее — под кожей ----
   {
