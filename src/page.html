@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Human Body Lab — интерактивная анатомия</title>
-  <meta name="description" content="Human Body Lab: интерактивная 3D-анатомия человека и учебные сценарии — травмы, 15 болезней, 8 тренировок, 12 профессий и возраст от 1 до 100 лет." />
+  <meta name="description" content="Human Body Lab: интерактивная 3D-анатомия человека и учебные сценарии — травмы, 15 болезней, 8 тренировок, 12 профессий и возраст от 1 до 100 лет. Игра «По следу»: пёс Пульс помогает искать органы по загадкам." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
@@ -33,10 +33,11 @@
       </div>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="atlas" role="tab">3D‑атлас</button>
+      <button class="tab active" data-view="atlas" role="tab"><span class="t-long">3D‑атлас</span><span class="t-short">Атлас</span></button>
       <button class="tab lab-tab" data-view="lab" role="tab"><span class="t-long">Лаборатория</span><span class="t-short">Лаб</span></button>
+      <button class="tab game-tab" data-view="game" role="tab">Игра</button>
+      <button class="tab" data-view="quiz" role="tab">Викторина</button>
       <button id="zooTab" class="tab zoo-tab" data-view="zoo" role="tab" hidden>Животные</button>
-      <button class="tab" data-view="quiz" role="tab"><span class="t-long">Проверь свои знания</span><span class="t-short">Викторина</span></button>
     </nav>
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
@@ -97,6 +98,7 @@
           <button id="sexBtn" class="tool" aria-pressed="false" title="Мужская или женская модель" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.4"/><path d="M5.5 20c0-5 2.6-7.6 6.5-7.6s6.5 2.6 6.5 7.6"/></svg><span>Мужчина</span></button>
           <button id="devBtn" class="tool dev" title="Режим разработчика" hidden>DEV</button>
           <button id="setBtn" class="tool" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+          <button id="helpBtn" class="tool" title="С чего начать" aria-label="Помощь: с чего начать"><b aria-hidden="true">?</b></button>
         </div>
         <div id="lensKinds" class="lens-kinds" hidden></div>
       </div>
@@ -105,13 +107,6 @@
       <div id="tooltip" class="tooltip" hidden></div>
       <div id="isoBanner" class="iso-banner" hidden></div>
       <div id="emptyHint" class="empty-hint" hidden>Все слои скрыты. Включите слой слева или нажмите «Показать всё».</div>
-      <div class="hint">
-        <span><kbd>ЛКМ</kbd> вращать</span>
-        <span><kbd>Колесо</kbd> масштаб</span>
-        <span><kbd>ПКМ</kbd> сдвиг</span>
-        <span><kbd>Клик</kbd> выбрать</span>
-        <span><kbd>Esc</kbd> сброс выбора</span>
-      </div>
       <div id="ageBar" class="age-bar">
         <div class="age-row">
           <div class="age-now"><b id="ageNum">30</b> <span id="ageWord">лет</span><em id="ageStage"></em></div>
@@ -133,7 +128,7 @@
       <div id="toast" class="toast"></div>
       <section id="intro" class="intro" aria-labelledby="introTitle">
         <h1 id="introTitle">Human Body Lab</h1>
-        <p class="intro-sub">Загляните внутрь человека: органы, кости, мышцы и танцы в 3D</p>
+        <p class="intro-sub">Загляните внутрь человека: 3D‑атлас, лаборатория и игра с псом по кличке Пульс</p>
         <p class="intro-by">Создано Дияром</p>
         <button id="introStart" class="intro-go">Начать</button>
       </section>
@@ -143,13 +138,16 @@
     <aside id="info" class="panel info" aria-live="polite">
       <div class="info-empty" id="infoEmpty">
         <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
-        <h4>Выберите структуру</h4>
-        <p>Нажмите на любой орган, кость, мышцу, сосуд или нерв на модели, воспользуйтесь поиском или списком слева.</p>
+        <h4>Нажмите на тело</h4>
+        <p>Здесь появится рассказ о выбранной части. Слева включаются слои: кости, мышцы, органы, сосуды.</p>
+        <div class="chips try"><button class="chip" data-try="heart">Сердце</button><button class="chip" data-try="brain">Мозг</button><button class="chip" data-try="spine">Позвоночник</button><button class="chip" data-try="stomach">Желудок</button></div>
+        <p class="note">Тяните мышью, чтобы повернуть модель. Колесо приближает.</p>
         <div id="sexInfo" class="sex-info" hidden></div>
       </div>
       <div id="infoBody" hidden></div>
     </aside>
     <aside id="labInfo" class="panel lab-panel" aria-live="polite"></aside>
+    <aside id="gameInfo" class="panel lab-panel" aria-label="Игра «По следу»"></aside>
     <aside id="zooInfo" class="panel lab-panel" aria-live="polite"></aside>
   </main>
 

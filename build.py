@@ -32,7 +32,7 @@ imports = {
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'cat.js', 'dog.js', 'zoo.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'cat.js', 'dog.js', 'zoo.js', 'game.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -55,7 +55,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'cat', 'dog', 'zoo', 'main']
+order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'sound', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'cat', 'dog', 'zoo', 'game', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:

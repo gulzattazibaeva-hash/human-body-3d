@@ -4,12 +4,13 @@
 // =============================================================
 import * as THREE from 'three';
 import { settings, saveSettings, LEVELS } from './perf.js';
+import { tsk } from './sound.js';
 
-const CODE = '5511';
+export const CODE = '5511';
 const FPS = [[30, '30'], [60, '60'], [120, '120'], [0, 'Без границы']];
 const QUAL = [['auto', 'Авто'], ['low', 'Низкая'], ['medium', 'Средняя'], ['high', 'Высокая']];
 
-export function initSettings({ perf, limiter, scene, studio, wake, toast, switchView, openLab, openPet, openWoman, onDev }) {
+export function initSettings({ perf, limiter, scene, studio, wake, toast, switchView, openLab, openPet, openWoman, meetCat, onDev }) {
   const $ = (s) => document.querySelector(s);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ex = { speed: 1, grid: false, snow: null, disco: false, get active() { return !!ex.snow || ex.disco; } };
@@ -33,8 +34,7 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
           <button data-go="dance"><b>13 новых танцев</b><span>Чарльстон, танго, брейк‑данс, хоровод…</span></button>
           <button data-go="hero"><b>12 полководцев</b><span>Наполеон, Кутузов, Македонский: органы, жизнь и фразы</span></button>
           <button data-go="disease"><b>5 новых болезней</b><span>Бронхит, гепатит А, гипотиреоз, атеросклероз, артроз</span></button>
-          <button data-go="cat"><b>Кот</b><span>Шерсть, мышцы, скелет и все органы</span></button>
-          <button data-go="dog"><b>Собака</b><span>Пять окрасов, все органы, лает и виляет хвостом</span></button>
+          <button data-go="cat"><b>Кошка Снежинка</b><span>Мурлычет, ловит снежинки. Шерсть, мышцы, скелет и все органы</span></button>
           <button data-go="woman"><b>Женщина</b><span>Все слои и органы, любой возраст, работы и танцы</span></button>
         </div>
         <h3>Опыты со сценой</h3>
@@ -43,7 +43,7 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
         ${toggle('dDisco', 'Дискосвет', ex.disco)}
         <h3>Скорость времени</h3>${seg('speed', [[0.25, '¼'], [0.5, '½'], [1, 'Обычная'], [2, '2×']], ex.speed)}
         <div class="btn-row"><button class="btn" data-party>Показать послание ещё раз</button><button class="btn" data-off>Выключить режим</button></div>`;
-      dlg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { dlg.close(); const g = b.dataset.go; if (g === 'woman') openWoman(); else if (g === 'cat' || g === 'dog') openPet(g); else openLab(g === 'hero' ? 'h_napoleon' : g === 'dance' ? 'charleston' : 'bronchitis'); }));
+      dlg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { dlg.close(); const g = b.dataset.go; if (g === 'woman') openWoman(); else if (g === 'cat') openPet(g); else openLab(g === 'hero' ? 'h_napoleon' : g === 'dance' ? 'charleston' : 'bronchitis'); }));
       $('#dGrid').onchange = (e) => { ex.grid = e.target.checked; grid(); };
       $('#dSnow').onchange = (e) => snow(e.target.checked);
       $('#dDisco').onchange = (e) => { ex.disco = e.target.checked; if (!ex.disco) studio.key.color.set(0xfff0df); };
@@ -57,11 +57,13 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
         <h3>Графика</h3>${seg('q', QUAL, settings.q)}
         <p class="note">${settings.q === 'auto' ? `Сайт сам подбирает уровень. Сейчас: ${LEVELS[perf.level].name.toLowerCase()}.` : 'Если картинка тормозит, выберите уровень ниже или «Авто».'}</p>
         ${toggle('sFps', 'Показывать счётчик FPS', settings.show)}
+        ${toggle('sSound', 'Звуки', settings.sound !== false, 'цыканье и лай Пульса, сигналы игры')}
         ${settings.dev ? '<button class="btn wide accent" data-dev>Режим разработчика</button>' : ''}
-        <button class="secret" data-secret aria-label="Секретная кнопка">❄</button>`;
+        <button class="secret" data-secret aria-label="Снежинка">❄</button>`;
       dlg.querySelectorAll('[data-fps]').forEach((b) => (b.onclick = () => { settings.fps = +b.dataset.fps; saveSettings(); draw(); }));
       dlg.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { perf.setQuality(b.dataset.q); saveSettings(); wake(); draw(); }));
       $('#sFps').onchange = (e) => { settings.show = e.target.checked; saveSettings(); meter.hidden = !settings.show; };
+      $('#sSound').onchange = (e) => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) tsk(2); };
       const d = dlg.querySelector('[data-dev]'); if (d) d.onclick = () => { page = 'dev'; draw(); };
       dlg.querySelector('[data-secret]').onclick = () => { page = 'code'; typed = ''; draw(); };
     }
@@ -162,7 +164,7 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
         <h2 id="nyTitle">С Новым<br><span>${year}</span><br>годом!</h2>
         <p>Пусть сердце бьётся ровно, лёгкие дышат легко, а смех звучит каждый день. Здоровья тебе и твоей семье!</p>
         <button class="ny-ok" autofocus>ОК</button>
-        <small>После «ОК» откроется режим разработчика</small>
+        <small>Вы открыли секретный режим. Нажмите «ОК»: кто‑то уже ждёт</small>
       </div>`;
     document.body.append(d); d.showModal();
     let stopTune = tune();
@@ -221,12 +223,12 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
     raf = requestAnimationFrame(frame);
     const done = () => {
       cancelAnimationFrame(raf); removeEventListener('resize', size); if (stopTune) stopTune(); d.remove();
-      setDev(true); open('dev'); toast('Режим разработчика открыт!');
+      setDev(true); meetCat();
     };
     d.querySelector('.ny-ok').onclick = done;
     d.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
   }
-  ex.party = party; ex.setDev = setDev;
+  ex.party = party; ex.setDev = setDev; ex.openDev = () => open('dev'); ex.setSnow = snow;
   $('#devBtn').hidden = !settings.dev;
   if (settings.dev) onDev(true);
   return ex;

@@ -9,9 +9,11 @@ import { initQuiz } from './quiz.js';
 import { initLab } from './lab.js';
 import { initPose } from './pose.js';
 import { initLook, initStudio } from './look.js';
-import { initPerf, initLimiter, settings, wantAA } from './perf.js';
+import { initPerf, initLimiter, settings, saveSettings, wantAA } from './perf.js';
 import { initSettings } from './settings.js';
 import { initZoo } from './zoo.js';
+import { initGame, diary, saveDiary } from './game.js';
+import { chime, tsk } from './sound.js';
 import { WOMAN_FACTS, WOMAN_NOTE } from './woman.js';
 import { initAge, ageInfo, yearsWord, ADULT_AGE, WORN } from './age.js';
 
@@ -39,6 +41,8 @@ const state = {
   hr: 72, rr: 13,    // частота сердцебиения и дыхания модели (меняет «Лаборатория»)
   heartK: 1, breathK: 1, // размер сердца и глубина вдоха («Тренировки»)
   lens: null,        // «рентген‑линза»: какая система видна в круге
+  reveal: null,      // цель, которую Пульс показал за лакомство
+  peekOn: null,      // найденный в игре орган: соседи становятся прозрачными, чтобы его было видно
   labelFilter: null, // если задано — подписи только для этих структур
 };
 
@@ -102,7 +106,7 @@ let awake = 0;
 const wake = (ms = 900) => { awake = Math.max(awake, performance.now() + ms); };
 for (const e of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => wake(1400), { passive: true, capture: true });
 
-let zoo = null, extras = null;
+let zoo = null, extras = null, game = null;
 let body, structures, lab = null, ager = null, poser = null, look = null;
 const meshList = [];
 
@@ -121,11 +125,12 @@ setTimeout(() => {
     buildUI();
     setupAge();
     lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
-    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake });
+    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), setSnow: (on) => extras.setSnow(on) });
+    game = initGame({ scene, camera, controls, stage, panel: $('#gameInfo'), atlas: $('#atlas'), esc, structures, state, body, zoo, toast, wake, applyLayers, flyTo, focusOn, pick, cast, setHighlight, portrait, setSex, getSex: () => ager.fem, setAge: (a, o) => { if (a !== null) setAge(a, o); return ager.age; }, switchView, openAtlas: (id) => { switchView('atlas'); select(id); } });
     perf.onResize = onResize;
     perf.onLevel = (L) => zoo.setLevel(L);
     perf.setQuality(settings.q);
-    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { zoo.choose(k); switchView('zoo'); }, onDev });
+    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { zoo.choose(k); switchView('zoo'); }, meetCat: () => { diary.cat = true; saveDiary(); zoo.meet(); switchView('zoo'); }, onDev });
     lab.intro(true); introCam();
     applyVisibilityImmediate();
     onResize();
@@ -139,7 +144,7 @@ setTimeout(() => {
 // ---------------- заставка: танцор и кнопка «Начать» ----------------
 document.body.classList.add('intro-on');
 const introOn = () => document.body.classList.contains('intro-on');
-const introRest = [$('.topbar'), $('#left'), $('#info'), $('#labInfo')]; // пока открыта заставка, сюда не попасть и с клавиатуры
+const introRest = [$('.topbar'), $('#left'), $('#info'), $('#labInfo'), $('#gameInfo')]; // пока открыта заставка, сюда не попасть и с клавиатуры
 introRest.forEach((el) => (el.inert = true));
 function introCam() { // на широком экране танцор справа от текста, на телефоне — над ним
   const tall = stage.clientWidth < stage.clientHeight, x = tall ? 0 : -0.72, y = tall ? 0.5 : 0.92, d = tall ? 5.4 : 4.1;
@@ -151,9 +156,29 @@ function start() {
   introRest.forEach((el) => (el.inert = false));
   controls.enabled = true;
   lab.intro(false); onResize(); wake(2000);
+  if (!settings.hello) hello(); // первый раз: куда нажимать
 }
 controls.enabled = false;
 $('#introStart').onclick = start;
+
+// ---------------- «С чего начать?»: открывается один раз сама, потом по кнопке «?» ----------------
+const WAYS = [['game', 'Поиграть', 'Пёс Пульс чует след, а вы ищете орган по загадке', 'main'], ['atlas', 'Рассмотреть тело', 'Кости, мышцы, органы и возраст от 1 до 100 лет'], ['lab', 'Зайти в лабораторию', 'Травмы, болезни, тренировки, профессии и танцы'], ['quiz', 'Пройти викторину', '12 вопросов с объяснениями']];
+function hello() {
+  if (document.querySelector('.hello')) return;
+  const touch = matchMedia('(pointer: coarse)').matches, d = document.createElement('dialog');
+  d.className = 'dlg hello'; d.setAttribute('aria-labelledby', 'helloTitle');
+  d.innerHTML = `<header><h2 id="helloTitle">С чего начать?</h2><button class="x" data-close aria-label="Закрыть">✕</button></header>
+    <div class="ways">${WAYS.map(([v, t, text, c]) => `<button data-way="${v}" class="${c || ''}"><b>${t}</b><span>${text}</span></button>`).join('')}</div>
+    <h3>Как управлять моделью</h3><ul class="keys">${(touch ? [['Один палец', 'повернуть'], ['Два пальца', 'приблизить или сдвинуть'], ['Нажатие', 'выбрать часть тела']] : [['Левая кнопка мыши', 'повернуть'], ['Колесо', 'приблизить'], ['Правая кнопка мыши', 'сдвинуть'], ['Щелчок', 'выбрать часть тела']]).map(([k, t]) => `<li><b>${k}</b> — ${t}</li>`).join('')}</ul>`;
+  document.body.append(d);
+  const done = () => { settings.hello = true; saveSettings(); d.remove(); };
+  d.addEventListener('close', done);
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.querySelector('[data-close]').onclick = () => d.close();
+  d.querySelectorAll('[data-way]').forEach((b) => (b.onclick = () => { d.close(); switchView(b.dataset.way); }));
+  d.showModal(); d.querySelector('.main').focus();
+}
+$('#helpBtn').onclick = hello;
 
 // ---------------- видимость и прозрачность ----------------
 const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
@@ -173,8 +198,24 @@ function layerFactor(s) {
   if (s.systems[0] === 'muscles') return state.muscleOpacity;
   return 1;
 }
+// Выбранный внутренний орган видно всегда: всё, что его заслоняет, становится прозрачным
+const INNER = new Set(['organs', 'nervous', 'circulatory', 'respiratory', 'digestive']);
+let ghost = new Set(), ghostKey = '';
+function updateGhost() {
+  const id = state.peekOn || state.reveal || state.selected, side = camera.position.z < controls.target.z ? -1 : 1, key = `${id}|${state.isolate}|${side}|${ager && ager.age}`;
+  if (key === ghostKey) return;
+  ghostKey = key; ghost = new Set();
+  const a = id && !state.isolate && structures.get(id);
+  if (!a || !(a.systems.some((q) => INNER.has(q)) || state.peekOn || state.reveal)) return;
+  const A = a.box, mid = (A.min.z + A.max.z) / 2;
+  for (const b of structures.values()) {
+    const B = b.box; if (b === a || b.systems[0] === 'skin') continue;
+    if (B.min.x < A.max.x && B.max.x > A.min.x && B.min.y < A.max.y && B.max.y > A.min.y && (side > 0 ? B.max.z > mid : B.min.z < mid)) ghost.add(b.id);
+  }
+}
+const peekOf = (s) => (s.peek ??= 1);
 function applyMaterials(s) {
-  const op = s.fade * layerFactor(s);
+  const op = s.fade * layerFactor(s) * peekOf(s);
   for (const m of s.materials) {
     const eff = m.userData.baseOpacity * op;
     if (Math.abs(m.opacity - eff) > 1e-4) m.opacity = eff;
@@ -185,7 +226,7 @@ function applyMaterials(s) {
   const vis = s.fade > 0.01 && layerFactor(s) > 0.005;
   const cut = s.lensOnly ? 1 : state.lens && !lensHas(s) ? -1 : 0; // в линзе / только вне линзы / везде
   for (const m of s.materials) m.userData.lens.value = cut;
-  const cast = vis && !cut && s.fade * layerFactor(s) > 0.5;
+  const cast = vis && !cut && op > 0.5;
   for (const mesh of s.meshes) { mesh.visible = vis && meshOn(mesh); mesh.castShadow = cast; }
   for (const e of s.extras) { e.visible = vis && state.flow; e.material.opacity = 0.95 * s.fade; }
 }
@@ -271,7 +312,7 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function flyTo(pos, target, dur = 900) {
   tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone(), start: performance.now(), dur };
 }
-function focusOn(s) {
+function focusOn(s, far = 1, low = 0) { // low — какую долю сцены снизу закрывает панель
   ager.flush();
   const center = s.box.getCenter(new THREE.Vector3());
   const size = s.box.getSize(new THREE.Vector3());
@@ -279,7 +320,8 @@ function focusOn(s) {
   let dir = camera.position.clone().sub(controls.target).normalize();
   if (s.data.view === 'back') dir.set(0, 0.12, -1).normalize();
   else if (dir.z < -0.2) dir.set(0, 0.12, 1).normalize();
-  flyTo(center.clone().addScaledVector(dir, dist), center);
+  if (low) center.y -= low / 2 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist * far;
+  flyTo(center.clone().addScaledVector(dir, dist * far), center);
 }
 // камера вплотную к органам выбранной системы
 function frameSystem(sys) {
@@ -360,7 +402,15 @@ function pick(clientX, clientY) {
     return s.fade * layerFactor(s) * m.material.userData.baseOpacity >= 0.5;
   });
   const hit = raycaster.intersectObjects(cand, false)[0];
-  return hit ? { id: hit.object.userData.sid, part: hit.object.userData.part } : null;
+  return hit ? { id: hit.object.userData.sid, part: hit.object.userData.part, point: hit.point } : null;
+}
+// луч в кожу и одежду, даже если они сейчас прозрачные
+function cast(clientX, clientY, id = 'skin') {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObjects([...structures.get(id).meshes, ...(id === 'skin' ? body.clothes.children : [])].filter((m) => m.isMesh), false)[0];
+  return hit ? { id, part: null, point: hit.point } : null;
 }
 canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY, fresh: true }; });
 canvas.addEventListener('pointerleave', () => { if (!state.lens) pointer = null; setHover(null); });
@@ -369,8 +419,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (!downAt || e.button !== 0) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   if (moved < 6 && performance.now() - downAt.t < 600) {
-    const h = zoo.active ? null : pick(e.clientX, e.clientY);
-    if (h && !(lab && lab.active)) select(h.id, h.part, { fly: !state.lens });
+    if (game.active) game.tap(e.clientX, e.clientY);
+    else if (!zoo.active && !(lab && lab.active)) { const h = pick(e.clientX, e.clientY) || (state.layers.skin && state.skinOpacity > 0.5 && !state.lens && !state.isolate ? cast(e.clientX, e.clientY) : null); if (h) select(h.id, h.part, { fly: !state.lens }); }
   }
   downAt = null;
   if (e.pointerType === 'touch' && !state.lens) { pointer = null; setHover(null); } // на телефоне нет «наведения»
@@ -382,6 +432,7 @@ function setHover(h) {
   const tip = $('#tooltip');
   if (!h || !pointer) { tip.hidden = true; canvas.style.cursor = ''; return; }
   canvas.style.cursor = 'pointer';
+  if (game && game.active && game.mode === 'play') { tip.hidden = true; return; } // в игре имя узнают нажатием, иначе загадка решается сама
   tip.hidden = false;
   tip.innerHTML = `<b>${esc(DATA[id].name)}</b>${h.part && h.part !== DATA[id].name ? `<span>${esc(h.part)}</span>` : ''}`;
   const r = stage.getBoundingClientRect();
@@ -500,7 +551,7 @@ let lastDraw = 0, opened = false;
 const camWas = new THREE.Matrix4();
 const LIVE = ['heart', 'lungR', 'lungL', 'diaphragm', 'bronchi'];
 function busy(now) {
-  if (now < awake || perf.pending || tween || state.lens || state.selected || state.hovered || poser.on || (lab && lab.active) || zoo.active || extras.active) return true;
+  if (now < awake || perf.pending || tween || state.lens || state.selected || state.hovered || poser.on || (lab && lab.active) || zoo.active || game.active || extras.active) return true;
   if (state.life && LIVE.some((id) => structures.get(id).fade > 0.01)) return true;
   if (state.flow && [...structures.values()].some((s) => s.extras.length && s.fade > 0.01)) return true;
   for (const s of structures.values()) if (s.fade !== s.target) return true;
@@ -536,7 +587,10 @@ function loop(now = performance.now()) {
     return;
   }
 
+  updateGhost();
   for (const s of structures.values()) {
+    const pk = ghost.has(s.id) ? 0.16 : 1;
+    if (peekOf(s) !== pk) { s.peek += (pk - s.peek) * Math.min(1, dt * 6); if (Math.abs(s.peek - pk) < 0.01) s.peek = pk; wake(300); }
     if (s.fade !== s.target) {
       s.fade += (s.target - s.fade) * Math.min(1, dt * 7);
       if (Math.abs(s.fade - s.target) < 0.004) s.fade = s.target;
@@ -565,6 +619,7 @@ function loop(now = performance.now()) {
     if (h && h.id !== state.selected) setHighlight(structures.get(h.id), 0.18);
   }
 
+  if (game.active) game.update(dt, t);
   if (lab) lab.update(dt, t, Math.min(1, beat));
   moveLens(dt);
   const hy = Math.max(0, Math.min(1.75, camera.position.y));
@@ -667,7 +722,7 @@ function photo() {
   g.addColorStop(0, '#46536a'); g.addColorStop(0.5, '#222936'); g.addColorStop(1, '#0d1016');
   x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(canvas, 0, 0);
   if (state.lens) { x.strokeStyle = '#8fdcff'; x.lineWidth = 3 * k; x.beginPath(); x.arc(lensAt.x * k, lensAt.y * k, lensAt.r * k, 0, 7); x.stroke(); }
-  const title = zoo.active ? zoo.name : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.fem ? (ager.age < 18 ? 'Девочка, ' : 'Женщина, ') : ''}${ager.age} ${yearsWord(ager.age)}`;
+  const title = zoo.active ? zoo.name : game.active ? game.name : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.fem ? (ager.age < 18 ? 'Девочка, ' : 'Женщина, ') : ''}${ager.age} ${yearsWord(ager.age)}`;
   x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
   x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
   cv.toBlob((b) => {
@@ -691,7 +746,7 @@ function onResize() {
   wake();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  if (lab && introOn()) introCam();
+  if (lab && introOn()) introCam(); else if (game && game.active && game.mode !== 'found') game.home(0.01);
 }
 window.addEventListener('resize', onResize);
 { const ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe($('#ageBar')); }
@@ -787,7 +842,9 @@ function buildUI() {
       const li = document.createElement('li');
       li.textContent = s.data.name;
       li.dataset.id = s.id; if (s.data.sex) li.classList.add('only-f');
+      li.tabIndex = 0; li.setAttribute('role', 'button');
       li.onclick = () => { select(s.id); closeLeftOnMobile(); };
+      li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } };
       ul.appendChild(li);
     }
     tree.appendChild(d);
@@ -796,12 +853,13 @@ function buildUI() {
   buildLabels();
   setupSearch();
   $('#sexBtn').onclick = () => setSex(!ager.fem);
+  document.querySelectorAll('[data-try]').forEach((b) => (b.onclick = () => select(b.dataset.try)));
   $('#sexInfo').innerHTML = `<h4>Чем отличается женский организм</h4>${WOMAN_FACTS.map(([k, t]) => `<p><b>${k}.</b> ${t}</p>`).join('')}<button class="btn wide" data-uterus>Показать матку и яичники</button><p class="note">${WOMAN_NOTE}</p>`;
   $('#sexInfo [data-uterus]').onclick = () => { select('uterus', null, { fly: false }); setIsolate('uterus'); };
   refresh();
 }
 function updateLayerUI() {
-  document.querySelectorAll('.layer').forEach((b) => b.classList.toggle('on', !!state.layers[b.dataset.id]));
+  document.querySelectorAll('.layer').forEach((b) => { const on = !!state.layers[b.dataset.id]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function updateTreeSel() {
   document.querySelectorAll('.tree li').forEach((li) => li.classList.toggle('sel', li.dataset.id === state.selected));
@@ -914,16 +972,19 @@ function toast(msg) {
 }
 function switchView(name) {
   if (name === 'lab' && !lab) return; // модель ещё строится
-  if (name === 'zoo' && !(zoo && settings.dev)) return;
+  if (name === 'zoo' && !(zoo && (settings.dev || zoo.kind === 'dog'))) return; // кошка — только в секретном режиме
+  if (name === 'game' && !game) return;
   if (state.lens) setLens(null);
-  const viewId = name === 'lab' || name === 'zoo' ? 'atlas' : name;
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  const viewId = ['lab', 'zoo', 'game'].includes(name) ? 'atlas' : name, tab = name === 'zoo' && !settings.dev ? 'game' : name;
+  document.querySelectorAll('.tab').forEach((b) => { const on = b.dataset.view === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === viewId));
   if (lab) {
     if (zoo.active && name !== 'zoo') { zoo.exit(); resetView(); }
+    if (game.active && name !== 'game') { game.exit(); resetView(); }
     if (name === 'lab') { select(null); state.isolate = null; closeLeftOnMobile(); lab.enter(); }
     else if (lab.active) lab.exit();
     if (name === 'zoo') { select(null); state.isolate = null; closeLeftOnMobile(); zoo.enter(); }
+    if (name === 'game') { select(null); state.isolate = null; closeLeftOnMobile(); game.enter(); }
   }
   wake();
   if (viewId === 'atlas') requestAnimationFrame(onResize);
@@ -959,6 +1020,7 @@ function onDev(on) {
   if (!on) setSex(false);
   document.body.classList.toggle('dev', on);
   if (!on && zoo.active) switchView('atlas');
+  if (!on) zoo.choose('dog');
   lab.setDev(on);
 }
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
@@ -967,7 +1029,7 @@ function closeLeftOnMobile() { $('#left').classList.remove('open'); }
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || introOn()) return;
-  if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || document.querySelector('dialog[open]')) return;
+  if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || game.active || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { if (state.isolate) setIsolate(null); else select(null); }
   else if (e.key === 'r' || e.key === 'к') resetView();
   else if ((e.key === 'f' || e.key === 'а') && state.selected) focusOn(structures.get(state.selected));
@@ -975,7 +1037,11 @@ window.addEventListener('keydown', (e) => {
 
 initQuiz($('#quiz'), {
   onShowOnModel: (id) => { switchView('atlas'); setTimeout(() => select(id), 50); },
+  onAnswer: (ok) => (ok ? chime('treat') : tsk(1)),
+  best: () => diary.quiz,
+  onResult: (pct) => { if (pct > diary.quiz) { diary.quiz = pct; saveDiary(); } if (pct >= 75) chime('done'); },
+  onPlay: () => switchView('game'),
 });
 
 // для отладки и автоматической проверки
-window.HB = { start, perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { start, hello, get game() { return game; }, isolate: setIsolate, perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

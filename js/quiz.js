@@ -5,7 +5,7 @@ import { QUIZ, DATA } from './data.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-export function initQuiz(container, { onShowOnModel }) {
+export function initQuiz(container, { onShowOnModel, onAnswer = () => {}, onResult = () => {}, onPlay = () => {}, best = () => 0 }) {
   let order = [], idx = 0, score = 0, answered = false, history = [];
 
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -33,7 +33,7 @@ export function initQuiz(container, { onShowOnModel }) {
         <div class="options">
           ${q.opts.map((o, i) => `<button class="option" data-i="${i}"><span class="key">${'АБВГ'[i]}</span><span>${esc(o.text)}</span></button>`).join('')}
         </div>
-        <div class="fb-slot"></div>
+        <div class="fb-slot" role="status" aria-live="polite"></div>
         <div class="quiz-actions"></div>
       </div>`;
     container.querySelectorAll('.option').forEach((b) => b.addEventListener('click', () => answer(+b.dataset.i)));
@@ -45,11 +45,12 @@ export function initQuiz(container, { onShowOnModel }) {
     const q = order[idx];
     const ok = q.opts[i].correct;
     if (ok) score++;
+    onAnswer(ok);
     history.push({ q: q.q, ok });
     container.querySelectorAll('.option').forEach((b, k) => {
       b.disabled = true;
-      if (q.opts[k].correct) b.classList.add('correct');
-      else if (k === i) b.classList.add('wrong');
+      if (q.opts[k].correct) { b.classList.add('correct'); b.insertAdjacentHTML('beforeend', '<em>✓ верно</em>'); }
+      else if (k === i) { b.classList.add('wrong'); b.insertAdjacentHTML('beforeend', '<em>✗ ваш ответ</em>'); }
     });
     const right = q.opts.find((o) => o.correct).text;
     container.querySelector('.quiz-score').textContent = `Счёт: ${score}`;
@@ -69,6 +70,7 @@ export function initQuiz(container, { onShowOnModel }) {
 
   function renderResult() {
     const pct = Math.round((score / order.length) * 100);
+    const was = best(); onResult(pct);
     const msg = pct === 100 ? 'Превосходно! Вы отлично знаете анатомию.' : pct >= 75 ? 'Отличный результат!' : pct >= 50 ? 'Хорошо, но есть что повторить.' : 'Стоит ещё раз изучить модель — у вас всё получится!';
     container.innerHTML = `
       <div class="quiz-card result">
@@ -76,10 +78,12 @@ export function initQuiz(container, { onShowOnModel }) {
         <div class="progress"><div style="width:100%"></div></div>
         <div class="big">${pct}%</div>
         <p>${msg}</p>
+        <p class="note">${was && pct > was ? `Новый рекорд! Раньше было ${was}%.` : was ? `Ваш лучший результат: ${Math.max(was, pct)}%.` : 'Результат записан в дневник игры.'}</p>
         <ul>${history.map((h) => `<li><span style="color:${h.ok ? 'var(--good)' : 'var(--bad)'}">${h.ok ? '✓' : '✗'}</span>${esc(h.q)}</li>`).join('')}</ul>
-        <div class="quiz-actions" style="justify-content:center"><button class="btn accent" id="quizRestart">Пройти ещё раз</button></div>
+        <div class="quiz-actions" style="justify-content:center"><button class="btn accent" id="quizRestart">Пройти ещё раз</button><button class="btn" id="quizPlay">Искать органы с Пульсом</button></div>
       </div>`;
     container.querySelector('#quizRestart').addEventListener('click', start);
+    container.querySelector('#quizPlay').addEventListener('click', onPlay);
   }
 
   // управление с клавиатуры: 1–4 / А–Г для ответа, Enter — дальше

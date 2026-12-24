@@ -67,11 +67,11 @@ function fit(g, gap, sdf) {
 // ---------------- окрасы ----------------
 const C = (h) => new THREE.Color(h);
 const COATS = [
-  { id: 'tabby', name: 'Полосатый', dot: '#8d7a62', base: '#8f7b62', dark: '#33291f', light: '#e9dfd0', eye: '#8fae3a' },
-  { id: 'red', name: 'Рыжий', dot: '#d98038', base: '#d98a45', dark: '#a8501c', light: '#fbe9d2', eye: '#d79a2b' },
-  { id: 'black', nose: '#3a2b2c', name: 'Чёрный', dot: '#26262b', base: '#1b1b1f', dark: '#101013', light: '#222227', eye: '#e2b52e' },
-  { id: 'white', name: 'Белый', dot: '#f3f1ec', base: '#f0ede7', dark: '#e6e2da', light: '#fbfaf7', eye: '#5aa7e0' },
-  { id: 'siam', nose: '#4a332d', name: 'Сиамский', dot: '#d8c4a6', base: '#dcc9ad', dark: '#3a2a22', light: '#efe3d0', eye: '#4a9be8' },
+  { id: 'tabby', name: 'Полосатая', dot: '#8d7a62', base: '#8f7b62', dark: '#33291f', light: '#e9dfd0', eye: '#8fae3a' },
+  { id: 'red', name: 'Рыжая', dot: '#d98038', base: '#d98a45', dark: '#a8501c', light: '#fbe9d2', eye: '#d79a2b' },
+  { id: 'black', nose: '#3a2b2c', name: 'Чёрная', dot: '#26262b', base: '#1b1b1f', dark: '#101013', light: '#222227', eye: '#e2b52e' },
+  { id: 'white', name: 'Белая', dot: '#f3f1ec', base: '#f0ede7', dark: '#e6e2da', light: '#fbfaf7', eye: '#5aa7e0' },
+  { id: 'siam', nose: '#4a332d', name: 'Сиамская', dot: '#d8c4a6', base: '#dcc9ad', dark: '#3a2a22', light: '#efe3d0', eye: '#4a9be8' },
 ];
 function paintCat(g, coat) {
   const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3), base = C(coat.base), dark = C(coat.dark), light = C(coat.light), pink = C('#d98f88'), c = new THREE.Color();
@@ -109,7 +109,7 @@ const f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(', ')})`, f1 = (x) => 
 // M: heart — центр сердца, eyeY, br — где дышит грудь [z0, z1, z2, z3, y0, y1], tail — [начало, длина],
 // o — где поворачивается голова, hz и hy — где она начинается, big — насколько крупнее, shift — куда сдвинута
 const moveCode = (M) => `
-uniform vec2 uTail, uHead; uniform float uBr, uBeat, uEye;
+uniform vec2 uTail, uHead, uWalk; uniform float uBr, uBeat, uEye;
 vec3 catTurn(vec3 v, float w) { float a = uHead.x * w, b = uHead.y * w, c = cos(a), s = sin(a); v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz; v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z); return v; }
 float catHead(vec3 p) { return smoothstep(${f1(M.hz[0])}, ${f1(M.hz[1])}, p.z) * smoothstep(${f1(M.hy[0])}, ${f1(M.hy[1])}, p.y); }
 vec3 catMove(vec3 p) {
@@ -121,14 +121,17 @@ vec3 catMove(vec3 p) {
 #endif
   float b = smoothstep(${f1(M.br[0])}, ${f1(M.br[1])}, p.z) * (1.0 - smoothstep(${f1(M.br[2])}, ${f1(M.br[3])}, p.z)) * smoothstep(${f1(M.br[4])}, ${f1(M.br[5])}, p.y);
   p.x *= 1.0 + uBr * 0.05 * b; p.y -= uBr * 0.007 * b * smoothstep(${f1(M.br[5] + 0.12)}, ${f1(M.br[5] - 0.02)}, p.y);
+  // шаг: лапы идут накрест, поднимаются на ходу вперёд
+  float lg = uWalk.y * smoothstep(${f1(M.leg[0])}, ${f1(M.leg[0] * 0.2)}, p.y); if (lg > 0.0) { float ph = uWalk.x + (p.x * (p.z - ${f1(M.leg[1])}) > 0.0 ? 0.0 : 3.1416); p.z += sin(ph) * lg * ${f1(M.leg[2])}; p.y += max(0.0, cos(ph)) * lg * ${f1(M.leg[2] * 0.55)}; }
   float s = clamp((${f1(M.tail[0])} - p.z) / ${f1(M.tail[1])}, 0.0, 1.0); p.x += uTail.x * s * s; p.y += uTail.y * s * s;
   vec3 o = ${f3(M.o)}; float w = catHead(p); return o + catTurn(p - o, w) * (1.0 + ${f1(M.big)} * w) + ${f3(M.shift || [0, 0, 0])} * w;
 }`;
 
 // ---------------- сборка ----------------
+// сначала шерсть и мордочка (этого хватает для игры), внутренности — вызовом inside()
 export const buildPet = async (S, { structures, step }) => {
   const group = new THREE.Group(), parts = new Map(), mats = [], sdf = S.sdf, M0 = S.move;
-  const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 } }, MOVE = moveCode(M0);
+  const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uWalk: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 } }, MOVE = moveCode(M0);
   function patch(m) {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = function (sh, r) {
@@ -241,6 +244,7 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
   S.face(kit);
 
   // ---- мышцы: слой чуть глубже шерсти, поделён на группы бороздами ----
+  const inside = async (step) => {
   await step('Добавляем мышцы…');
   const SEED = S.warp ? SEEDS.map(([id, ...p]) => [id, ...S.warp(...p)]) : SEEDS;
   const mm = mesh((x, y, z) => sdf(x, y, z) + 0.0075 - 0.0055 * S.thin(y, z), box, 0.0062 * H, { cutX0: true });
@@ -358,6 +362,7 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
   net('cVagus', 'nerves', yel, mirror((s) => [tube([[s * 0.012, 0.66, 0.375], [s * 0.022, 0.6, 0.37], [s * 0.02, 0.54, 0.29], [s * 0.014, 0.49, 0.2], [s * 0.014, 0.488, 0.06], [s * 0.018, 0.465, -0.05]], 0.0018)]));
   net('cRibN', 'nerves', yel, thor.slice(1, 12).flatMap((p) => mirror((s) => [tube(Array.from({ length: 7 }, (_, j) => { const a = 0.15 + j / 6 * 2, z = p.z - 0.012 - 0.05 * Math.sin(a * 0.9), q = Math.sqrt(Math.max(0.2, 1 - ((z - 0.09) / 0.27) ** 2)); return [s * Math.sin(a) * 0.082 * q, 0.452 + Math.cos(a) * 0.082 * q, z]; }), 0.0012, 3, { radial: 5 })])), { at: [0.08, 0.47, 0.05] });
   net('cOptic', 'nerves', yel, S.optic({ tube, mirror }), { gap: 0, raw: true });
+  };
 
   // ---- окрас ----
   function setCoat(id) {
@@ -373,15 +378,15 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
     irisT.needsUpdate = true;
   }
   setCoat(S.coats[0].id);
-  return { group, parts, mats, U, point, fuzz, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
+  return { group, parts, mats, U, point, fuzz, inside, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
 };
 
 // ---------------- кот ----------------
 const SEEDS = [['mJaw', 0.045, 0.655, 0.425], ['mNeck', 0.04, 0.565, 0.31], ['mShoulder', 0.095, 0.45, 0.2], ['mArm', 0.066, 0.31, 0.16], ['mFore', 0.06, 0.16, 0.18], ['mChest', 0.02, 0.35, 0.22], ['mBack', 0.03, 0.56, 0.0], ['mBack', 0.03, 0.56, -0.17], ['mLat', 0.095, 0.47, 0.06], ['mAbs', 0.06, 0.4, -0.12], ['mAbs', 0.03, 0.36, 0.03], ['mAbs', 0.085, 0.46, -0.13], ['mGlute', 0.075, 0.53, -0.32], ['mThigh', 0.1, 0.4, -0.26], ['mThigh', 0.09, 0.33, -0.23], ['mHam', 0.085, 0.4, -0.37], ['mCalf', 0.075, 0.22, -0.3], ['mTail', 0, 0.48, -0.5], ['mTail', 0, 0.4, -0.69], ['mTail', 0, 0.52, -0.87]];
 export const CAT = {
-  id: 'cat', wait: 'Лепим кота…', sdf: catSDF, box: [0, -0.012, -0.93, 0.156, 0.84, 0.57], furAt: [0, 0.57, -0.1], slit: true,
+  id: 'cat', wait: 'Кошка крадётся…', sdf: catSDF, box: [0, -0.012, -0.93, 0.156, 0.84, 0.57], furAt: [0, 0.57, -0.1], slit: true,
   coats: COATS, paint: paintCat,
-  move: { heart: [0.004, 0.415, 0.145], eyeY: 0.6795, br: [-0.16, 0.02, 0.2, 0.34, 0.3, 0.38], tail: [-0.4, 0.47], o: [0, 0.62, 0.36], hz: [0.28, 0.4], hy: [0.5, 0.6], big: 0.2 },
+  move: { heart: [0.004, 0.415, 0.145], eyeY: 0.6795, br: [-0.16, 0.02, 0.2, 0.34, 0.3, 0.38], tail: [-0.4, 0.47], o: [0, 0.62, 0.36], hz: [0.28, 0.4], hy: [0.5, 0.6], big: 0.2, leg: [0.34, -0.05, 0.085] },
   thin: (y, z) => smoothstep(0.4, 0.46, z) * smoothstep(0.56, 0.6, y),
   tendon: (y, z) => Math.max(smoothstep(0.12, 0.07, y), smoothstep(0.17, 0.13, y) * (z < -0.33 ? 1 : 0)),
   ear: (x, y, z) => y > 0.728 && z > 0.36,

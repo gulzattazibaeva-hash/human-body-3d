@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { setAniso } from './look.js';
 
 const KEY = 'hbl-settings';
-export const settings = { fps: 60, q: 'auto', show: false, dev: false };
+export const settings = { fps: 60, q: 'auto', show: false, dev: false, sound: true, hello: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* хранилище закрыто — живём без него */ }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) { /* то же */ } }
 
