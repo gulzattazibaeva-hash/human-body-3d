@@ -17,14 +17,20 @@ Peel back the layers, play detective with a dog named Pulse, then watch him brea
 
 ## What you can do
 
-| | |
-|---|---|
-| ![Organs with labels](docs/organs.jpg) | ![Heart card](docs/heart.jpg) |
-| **Explore 8 body systems.** Skin, muscles, skeleton, organs, blood vessels, nerves, airways and digestion, each on its own switch. | **Tap any of 72 structures.** You get where it is, what it does and what happens when it fails. |
-| ![Trail game](docs/game.jpg) | ![Dancing dog](docs/dance.jpg) |
-| **Play "On the Trail".** Solve a riddle and tap where the organ should be. Pulse the dog clicks faster as you get closer. | **Hit the dance floor.** 8 dances, 6 shapes of sunglasses, and paws that leave glowing trails. |
-| ![Lab](docs/lab.jpg) | ![Age slider](docs/age.jpg) |
-| **Run the Lab.** See how the body reacts to 7 injuries, 15 illnesses, 8 workouts, 12 jobs and 12 dances. | **Drag the age slider from 1 to 100.** Height, bones, organs, skin and hair all change. |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/organs.jpg" alt="Organs with labels"><br><b>Explore 8 body systems.</b> Skin, muscles, skeleton, organs, blood vessels, nerves, airways and digestion, each on its own switch.</td>
+<td width="50%" valign="top"><img src="docs/heart.jpg" alt="Heart card"><br><b>Tap any of 72 structures.</b> You get where it is, what it does and what happens when it fails.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/game.jpg" alt="Trail game"><br><b>Play "On the Trail".</b> Solve a riddle and tap where the organ should be. Pulse the dog clicks faster as you get closer.</td>
+<td width="50%" valign="top"><img src="docs/dance.jpg" alt="Dancing dog"><br><b>Hit the dance floor.</b> 8 dances, 6 shapes of sunglasses, and paws that leave glowing trails.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/lab.jpg" alt="Lab"><br><b>Run the Lab.</b> See how the body reacts to 7 injuries, 15 illnesses, 8 workouts, 12 jobs and 12 dances.</td>
+<td width="50%" valign="top"><img src="docs/age.jpg" alt="Age slider"><br><b>Drag the age slider from 1 to 100.</b> Height, bones, organs, skin and hair all change.</td>
+</tr>
+</table>
 
 There is also an X-ray lens, a quiz, a photo button and a hidden secret. The secret is up to you to find.
 

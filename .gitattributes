@@ -1,0 +1,2 @@
+# index.html собирается из js/, css/ и src/: не считать его исходным кодом
+index.html linguist-generated=true

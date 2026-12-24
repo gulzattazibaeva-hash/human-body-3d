@@ -1,6 +1,7 @@
 # В этой папке лежат и другие проекты — в репозиторий попадает только Human Body 3D.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/README.ru.md
 !/docs/
