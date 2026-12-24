@@ -77,7 +77,7 @@ export function buildLongHair() {
     d = smax(d, -face, 0.012);
     return y < 1.52 ? smax(d, z + 0.036 - 0.1 * Math.max(0, 1.5 - y) * 0.2, 0.012) : d; // не лежит на груди
   };
-  const m = mesh(f, [0, 1.3, -0.16, 0.13, 1.79, 0.12], 0.0042, { cutX0: true }), n = m.P.length / 3, col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  const m = mesh(f, [0, 1.3, -0.16, 0.13, 1.79, 0.12], 0.0042, { quick: true, cutX0: true }), n = m.P.length / 3, col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   const base = new THREE.Color('#3d261a'), hi = new THREE.Color('#7d553a'), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const x = m.P[i * 3], y = m.P[i * 3 + 1], z = m.P[i * 3 + 2], a = Math.atan2(x, -z - 0.005), crown = smoothstep(1.70, 1.745, y);
@@ -95,7 +95,7 @@ export function buildUterus() {
     let d = smin(ell(x, yy, z, 0, 0.0125, 0.004, 0.0205, 0.0165, 0.0135), ell(x, yy, z, 0, -0.012, 0, 0.0095, 0.018, 0.009), 0.012);
     return d;
   };
-  return toGeo(mesh(f, [0, -0.045, -0.03, 0.03, 0.045, 0.035], 0.0024, { cutX0: true }), 0);
+  return toGeo(mesh(f, [0, -0.045, -0.03, 0.03, 0.045, 0.035], 0.0024, { quick: true, cutX0: true }), 0);
 }
 
 export const WOMAN_FACTS = [

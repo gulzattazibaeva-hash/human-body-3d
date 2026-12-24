@@ -4,7 +4,6 @@
 //  +Z — вперёд (лицо модели), правая сторона тела — отрицательный X.
 // =============================================================
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -67,6 +66,84 @@ export const smoothstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+// ---------- Нормали: то же, что computeVertexNormals(), но без промежуточных объектов ----------
+export function normals(g) {
+  const P = g.attributes.position.array, ix = g.index.array, N = new Float32Array(P.length);
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, bx = P[b], by = P[b + 1], bz = P[b + 2];
+    const cx = P[c] - bx, cy = P[c + 1] - by, cz = P[c + 2] - bz, ax = P[a] - bx, ay = P[a + 1] - by, az = P[a + 2] - bz;
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    N[a] += x; N[a + 1] += y; N[a + 2] += z; N[b] += x; N[b + 1] += y; N[b + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z;
+  }
+  for (let i = 0; i < N.length; i += 3) {
+    const x = N[i], y = N[i + 1], z = N[i + 2], l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    N[i] = x * l; N[i + 1] = y * l; N[i + 2] = z * l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return g;
+}
+
+// ---------- Точки и нормали меша в мировых координатах ----------
+export function worldOf(mesh) {
+  const p = mesh.geometry.attributes.position.array, n = mesh.geometry.attributes.normal ? mesh.geometry.attributes.normal.array : null;
+  const m = mesh.matrixWorld.elements, k = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld).elements;
+  const P = new Float32Array(p.length), N = n ? new Float32Array(p.length) : null;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    P[i] = m[0] * x + m[4] * y + m[8] * z + m[12]; P[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; P[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    if (!n) continue;
+    const a = n[i], b = n[i + 1], c = n[i + 2], u = k[0] * a + k[3] * b + k[6] * c, v = k[1] * a + k[4] * b + k[7] * c, w = k[2] * a + k[5] * b + k[8] * c, l = 1 / (Math.sqrt(u * u + v * v + w * w) || 1);
+    N[i] = u * l; N[i + 1] = v * l; N[i + 2] = w * l;
+  }
+  return { P, N };
+}
+
+// ---------- Сфера из 20 разбитых треугольников с общими вершинами ----------
+// Те же точки и тот же порядок, что у IcosahedronGeometry после слияния вершин. Каждая
+// подробность считается один раз: ею пользуются десятки костей и органов.
+const spheres = new Map();
+export function icoSphere(detail) {
+  let S = spheres.get(detail);
+  if (!S) {
+    const t = (1 + Math.sqrt(5)) / 2, n = detail + 1;
+    const A = [-1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, 0, 0, -1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, t, 0, -1, t, 0, 1, -t, 0, -1, -t, 0, 1];
+    const F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+    const count = 10 * n * n + 2, pos = new Float32Array(count * 3), idx = new (count > 65535 ? Uint32Array : Uint16Array)(60 * n * n);
+    const rim = new Map(), id = new Int32Array((n + 1) * (n + 1)), f = Math.fround;
+    let nv = 0, ni = 0;
+    for (let e = 0; e < 60; e += 3) {
+      const a = F[e] * 3, b = F[e + 1] * 3, c = F[e + 2] * 3;
+      id.fill(-1);
+      const at = (i, j) => { // i — к третьей вершине, j — вдоль ряда
+        const k = i * (n + 1) + j;
+        if (id[k] >= 0) return id[k];
+        const rows = n - i, u = i / n, w = rows ? j / rows : 0;
+        const x0 = A[a] + (A[c] - A[a]) * u, y0 = A[a + 1] + (A[c + 1] - A[a + 1]) * u, z0 = A[a + 2] + (A[c + 2] - A[a + 2]) * u;
+        let x = x0, y = y0, z = z0;
+        if (rows) { x += (A[b] + (A[c] - A[b]) * u - x0) * w; y += (A[b + 1] + (A[c + 1] - A[b + 1]) * u - y0) * w; z += (A[b + 2] + (A[c + 2] - A[b + 2]) * u - z0) * w; }
+        const l = 1 / Math.sqrt(x * x + y * y + z * z);
+        x = f(x * l); y = f(y * l); z = f(z * l);
+        let v = -1, key = 0;
+        const edge = i === 0 || j === 0 || j === rows; // только такие точки общие у соседних граней
+        if (edge) { key = ((Math.round(x * 9e4) + 1e5) * 2e5 + Math.round(y * 9e4) + 1e5) * 2e5 + Math.round(z * 9e4) + 1e5; v = rim.get(key) ?? -1; }
+        if (v < 0) { v = nv++; pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; if (edge) rim.set(key, v); }
+        return (id[k] = v);
+      };
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2 * (n - i) - 1; j++) {
+        const k = j >> 1;
+        idx[ni++] = at(i, k + 1);
+        if (j & 1) { idx[ni++] = at(i + 1, k + 1); idx[ni++] = at(i + 1, k); } else { idx[ni++] = at(i + 1, k); idx[ni++] = at(i, k); }
+      }
+    }
+    if (nv !== count) throw new Error('icoSphere: ' + nv + ' ≠ ' + count);
+    spheres.set(detail, S = { pos, idx });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(S.pos.slice(), 3));
+  g.setIndex(new THREE.BufferAttribute(S.idx.slice(), 1));
+  return g;
+}
 
 // ---------- Трубка переменного (в т.ч. эллиптического) сечения ----------
 // points: массив [x,y,z] или Vector3, либо THREE.Curve
@@ -134,7 +211,7 @@ export function varTube(points, radius, opts = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   // сглаживаем шов (j=0 и j=radial — дубликаты вершин)
   const n = g.attributes.normal;
   for (let i = 0; i <= tubular; i++) {
@@ -150,11 +227,7 @@ export function varTube(points, radius, opts = {}) {
 // ---------- Эллипсоид с функцией деформации ----------
 // deform(v: единичный вектор, p: Vector3 результата, уже масштабированный) — изменяет p
 export function blob(rx, ry, rz, deform = null, detail = 5) {
-  let g = new THREE.IcosahedronGeometry(1, detail);
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g);
-  const p = g.attributes.position;
+  const g = icoSphere(detail), p = g.attributes.position;
   const v = new THREE.Vector3(), out = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
@@ -162,7 +235,7 @@ export function blob(rx, ry, rz, deform = null, detail = 5) {
     if (deform) deform(v, out);
     p.setXYZ(i, out.x, out.y, out.z);
   }
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 
@@ -196,7 +269,7 @@ export function ringSurface(rings, { capStart = true, capEnd = true } = {}) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 
@@ -229,7 +302,7 @@ export function pillow(surf, thick, nu = 24, nv = 32) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 

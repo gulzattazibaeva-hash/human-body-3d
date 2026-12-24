@@ -9,7 +9,7 @@
 //  от макушки до подбородка ~23 см, межзрачковое расстояние ~6,2 см).
 // =============================================================
 import * as THREE from 'three';
-import { V, smoothstep, varTube, blob, noise3, interp } from './geometry.js';
+import { V, smoothstep, varTube, blob, noise3, interp, icoSphere, normals } from './geometry.js';
 
 export const HC = V(0, 1.645, 0); // центр головы в мировых координатах
 
@@ -172,7 +172,7 @@ function eyeTexture(s) {
 // нижняя граница волос по углу от лица (0°) до затылка (180°)
 const hairline = interp([[0, 0.0665], [18, 0.067], [34, 0.07], [48, 0.06], [62, 0.034], [74, 0.004], [86, -0.004], [100, -0.004], [116, -0.03], [140, -0.05], [180, -0.056]]);
 function buildHair() {
-  const src = mergeIndexed(new THREE.IcosahedronGeometry(1, 72));
+  const src = icoSphere(72);
   const p = src.attributes.position, v = new THREE.Vector3(), o = new THREE.Vector3(), n = p.count;
   const m = new Float32Array(n), col = new Float32Array(n * 3), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
@@ -217,8 +217,8 @@ function buildHair() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  g.setIndex(idx); g.computeVertexNormals();
-  return g;
+  g.setIndex(idx);
+  return normals(g);
 }
 const HAIR_LIGHT = new THREE.Color('#7a5639');
 
@@ -230,9 +230,7 @@ function mapGeo(geo, fn, flip) {
     const ix = geo.index.array;
     for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
   }
-  if (geo.attributes.normal) geo.deleteAttribute('normal');
-  geo.computeVertexNormals();
-  return geo;
+  return normals(geo);
 }
 
 export function buildHead(skinColor) {
@@ -240,9 +238,7 @@ export function buildHead(skinColor) {
   const P = (geo, part, o = {}) => parts.push({ geo, part, kind: o.kind || 'skin', color: o.color || skinColor, pos: o.pos, rot: o.rot, anchor: o.anchor, map: o.map, sex: o.sex });
 
   // ---- голова ----
-  const head = new THREE.IcosahedronGeometry(1, 90); // ~165 тыс. треугольников: хватает для губ и ноздрей
-  head.deleteAttribute('normal'); head.deleteAttribute('uv');
-  const merged = mergeIndexed(head);
+  const merged = icoSphere(90); // ~165 тыс. треугольников: хватает для губ и ноздрей
   {
     const p = merged.attributes.position, v = new THREE.Vector3(), o = new THREE.Vector3();
     const col = new Float32Array(p.count * 3), base = new THREE.Color(skinColor), c = new THREE.Color();
@@ -251,7 +247,7 @@ export function buildHead(skinColor) {
       faceColor(o.x, o.y, o.z, base, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    merged.computeVertexNormals();
+    normals(merged);
   }
   const headMesh = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   headMesh.updateMatrixWorld(true);
@@ -304,7 +300,7 @@ export function buildHead(skinColor) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx); g.computeVertexNormals();
+    g.setIndex(idx); normals(g);
     // цвет в ключе материала: у левого и правого глаза разные текстуры
     P(g, 'Глаз', { kind: 'eye', color: s > 0 ? '#ffffff' : '#fffffe', map: eyeTexture(s) });
 
@@ -346,19 +342,4 @@ export function buildHead(skinColor) {
     bl(0.003, 0.0048, 0.0036, 0.0015, -0.006, 0.0066);            // козелок
   }
   return parts;
-}
-
-// IcosahedronGeometry не индексирована — сливаем вершины, чтобы нормали были гладкими
-function mergeIndexed(g) {
-  const p = g.attributes.position, map = new Map(), pos = [], idx = [];
-  for (let i = 0; i < p.count; i++) {
-    const k = ((Math.round(p.getX(i) * 9e4) + 1e5) * 2e5 + Math.round(p.getY(i) * 9e4) + 1e5) * 2e5 + Math.round(p.getZ(i) * 9e4) + 1e5;
-    let j = map.get(k);
-    if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); }
-    idx.push(j);
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setIndex(idx);
-  return out;
 }

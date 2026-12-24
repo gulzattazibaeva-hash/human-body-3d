@@ -191,6 +191,7 @@ export function initGame({ scene, camera, controls, stage, panel, atlas, esc, st
         <h4>Выберите след</h4>
         <div class="trails">${TRAILS.map((t) => `<button data-trail="${t.id}" style="--c:${t.c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.icon}"/></svg><span><b>${t.name}</b><small>${t.sub} · ${t.steps.length} загадок</small></span>${diary.stars[t.id] ? star(diary.stars[t.id]) : '<em>Играть</em>'}</button>`).join('')}</div>
         <div class="btn-row"><button class="btn" data-pet>Погладить Пульса</button><button class="btn" data-inside>Как он устроен внутри</button></div>
+        <button class="btn wide dance-btn" data-floor>Танцпол<small>Пульс танцует в очках. Вы выбираете танец</small></button>
         <h4>Дневник</h4>
         <p class="line"><b>Находки: ${nF} из ${totF}</b> Они прячутся в разных слоях тела. Нажимайте на то, что кажется интересным.</p>
         <ul class="finds">${Object.keys(FINDS).map((id) => diary.finds.includes(id) ? `<li><b>${FINDS[id][0]}</b><span>${FINDS[id][1]}</span></li>` : '<li class="no"><b>?</b><span>Пока не найдено</span></li>').join('')}</ul>
@@ -220,13 +221,13 @@ export function initGame({ scene, camera, controls, stage, panel, atlas, esc, st
         <p>${T.last === 3 ? 'Все лакомства целы. Пульс смотрит на вас с уважением.' : T.last === 2 ? 'Отличная работа! Пульсу досталось одно лакомство.' : 'След пройден до конца. Пульс сыт и доволен.'}${T.last < 3 ? ' Пройдите след ещё раз и сберегите все лакомства, чтобы получить три звезды.' : ''}</p>
         ${newIce >= 0 ? `<div class="odd">${ice(newIce, true)}<div><b>А это что?</b><p>Пульс притащил льдинку с цифрой. Сбоку отпечаток маленькой лапки. Не его. Льдинка теперь лежит в дневнике.</p></div></div>` : ''}
         <button class="btn wide accent big" data-leave>${iceCount() < TRAILS.length ? 'Выбрать новый след' : 'Открыть дневник'}</button>
-        <button class="btn wide" data-trail="${T.id}">Пройти ещё раз</button><button class="btn wide" data-quiz>Проверить себя в викторине</button>`;
+        <button class="btn wide" data-trail="${T.id}">Пройти ещё раз</button><button class="btn wide" data-floor>Отпраздновать танцем</button><button class="btn wide" data-quiz>Проверить себя в викторине</button>`;
     }
     panel.innerHTML = `<div class="lab-top"><div class="lab-grab"><button class="lab-collapse" data-min aria-label="${min ? 'Развернуть панель' : 'Свернуть панель'}">${min ? '▲' : '▼'}</button></div>${min && s ? `<p class="clue short">${s.clue}</p>` : ''}</div><div class="lab-body still">${h}</div>`;
     const all = (q, f) => panel.querySelectorAll(q).forEach((b) => (b.onclick = () => f(b)));
     all('[data-trail]', (b) => begin(b.dataset.trail)); all('[data-layer]', (b) => { const was = layer; setLayer(b.dataset.layer); if (phone() && (was === 'organs') !== (layer === 'organs')) home(700); render(true); const n = panel.querySelector(`[data-layer="${layer}"]`); if (n) n.focus({ preventScroll: true }); });
     all('[data-treat]', treat); all('[data-next]', () => next()); all('[data-leave]', leave); all('[data-pet]', petDog); all('[data-min]', () => { min = !min; render(); home(500); });
-    all('[data-inside]', () => { zoo.choose('dog'); switchView('zoo'); }); all('[data-atlas]', () => openAtlas(last.id)); all('[data-quiz]', () => switchView('quiz'));
+    all('[data-inside]', () => { zoo.floor(false); zoo.choose('dog'); switchView('zoo'); }); all('[data-floor]', () => { zoo.choose('dog'); zoo.floor(true); switchView('zoo'); }); all('[data-atlas]', () => openAtlas(last.id)); all('[data-quiz]', () => switchView('quiz'));
     all('[data-reset]', () => { if (!sure) { sure = true; render(true); setTimeout(() => { if (sure) { sure = false; if (game.mode === 'menu') render(true); } }, 5000); return; } sure = false; Object.assign(diary, { stars: {}, finds: [], quiz: 0 }); saveDiary(); collar(); render(); toast('Дневник пуст. Можно начинать сначала.'); });
     const cv = panel.querySelector('.info-pic canvas'); if (cv && cv.offsetParent) portrait(structures.get(last.id), cv);
     panel.scrollTop = keep ? top : 0;

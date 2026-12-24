@@ -76,6 +76,19 @@ export function meow(k = 1) {
   o.connect(a).connect(g); o.connect(b).connect(bg).connect(g); g.connect(out);
   for (const x of [o, v]) { x.start(t); x.stop(t + L + 0.05); }
 }
+// «Ап-чхи!»: вдох, пауза и короткий выдох с шипением
+export function sneeze() {
+  if (!audio()) return;
+  const t = ac.currentTime + 0.02, n = hiss(0.5), f = filt('bandpass', 2600, 0.8), g = env(t, [[0.02, 0.5], [0.09, 0.2], [0.34, 0.0001]]); f.frequency.setValueAtTime(3800, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.3); n.connect(f).connect(g).connect(out); n.start(t);
+  const o = ac.createOscillator(), h = env(t, [[0.02, 0.22], [0.16, 0.0001]]); o.type = 'triangle'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(240, t + 0.15); o.connect(h).connect(out); o.start(t); o.stop(t + 0.2);
+}
+// аплодисменты: много коротких хлопков, сначала густо, потом реже
+export function cheer() {
+  if (!audio()) return;
+  const t = ac.currentTime + 0.05, L = 2.8, n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * L, ac.sampleRate), d = b.getChannelData(0), sr = ac.sampleRate;
+  for (let i = 0; i < 300; i++) { const at = Math.random() ** 1.5 * (L - 0.05), s = Math.floor(at * sr), v = (0.25 + Math.random() * 0.5) * Math.min(1, at * 5 + 0.3) * (1 - at / L); for (let k = 0; k < sr * 0.014; k++) d[s + k] += (Math.random() * 2 - 1) * v * Math.exp(-k / (sr * 0.003)); }
+  n.buffer = b; const f = filt('bandpass', 1500, 0.6), g = ac.createGain(); g.gain.value = 0.5; n.connect(f).connect(g).connect(out); n.start(t);
+}
 // короткие сигналы: нашёл, конец следа, льдинка, лакомство
 const TONES = { found: [[76, 0], [81, 0.1], [84, 0.2]], done: [[72, 0], [76, 0.12], [79, 0.24], [84, 0.38]], ice: [[91, 0], [98, 0.09], [103, 0.2]], treat: [[67, 0], [71, 0.08]], find: [[79, 0], [86, 0.11]] };
 export function chime(kind) {

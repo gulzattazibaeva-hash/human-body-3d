@@ -10,34 +10,21 @@ import { initRegalia } from './regalia.js';
 
 const PAD = 0.011;
 
-export function initGear({ scene, structures, body, state, hatY }) {
-  let kit = null, look = null, head = null;
-  const bare = structures.get('skin').meshes.filter((m) => m.userData.part !== 'Волосы');
-  const group = new THREE.Group(); group.name = 'gear'; scene.add(group);
-  const hats = new THREE.Group(); group.add(hats);
-  const u = {};
-  for (const k of ['Top', 'Bottom', 'Stripe', 'Vest', 'Apron', 'Tie']) u['u' + k] = { value: new THREE.Color() };
-  u.uGlove = { value: new THREE.Vector3() };
-  u.uOn = { value: new THREE.Vector4() }; // полосы, жилет, фартук, галстук
-  // исторический костюм: сапоги (высота), голые руки и ноги (высота обреза), блеск доспеха
-  u.uFx = { value: new THREE.Vector4() }; u.uOpen = { value: new THREE.Vector4() }; u.uBelly = { value: 0 }; u.uHem = { value: 0 };
-  for (const k of ['Boot', 'Collar', 'Cuff', 'Sash', 'Sleeve']) u['u' + k] = { value: new THREE.Vector4() };
-
-  // ---------------- форма ----------------
-  function buildUniform() {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, envMapIntensity: 0.4, side: THREE.DoubleSide, transparent: true });
-    mat.userData.fabric = true;
-    mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aPart;\nuniform float uBelly;\nvarying float vPart;\nvarying vec3 vP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPart = aPart;\nif (uBelly > 0.0 && aPart < 0.5 && position.z > 0.0) transformed.z += uBelly * smoothstep(0.0, 0.07, position.z) * exp(-pow((position.y - 1.07) / 0.12, 2.0) - pow(position.x / 0.15, 2.0));');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>
+// ткань формы: цвета зон задаются в u
+export function fabric(u) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, envMapIntensity: 0.4, side: THREE.DoubleSide, transparent: true });
+  mat.userData.fabric = true;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aPart;\nuniform float uBelly;\nvarying float vPart;\nvarying vec3 vP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPart = aPart;\nif (uBelly > 0.0 && aPart < 0.5 && position.z > 0.0) transformed.z += uBelly * smoothstep(0.0, 0.07, position.z) * exp(-pow((position.y - 1.07) / 0.12, 2.0) - pow(position.x / 0.15, 2.0));');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
 varying float vPart; varying vec3 vP;
 uniform vec3 uTop, uBottom, uStripe, uVest, uApron, uTie, uGlove; uniform float uHem; uniform vec4 uOn, uFx, uOpen, uBoot, uCollar, uCuff, uSash, uSleeve;
 float band(float y, float c, float w) { return step(abs(y - c), w); }`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', `#include <color_fragment>
 {
   bool torso = vPart < 0.5, arm = vPart > 0.5 && vPart < 1.5, leg = vPart > 1.5 && vPart < 2.5, hand = vPart > 2.5;
   if (hand && uGlove.x < 0.0) discard;
@@ -70,12 +57,31 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   if (uBoot.w > 0.0 && leg && vP.y < uBoot.w) c = uBoot.rgb;
   diffuseColor.rgb = c;
 }`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 if (uBoot.w > 0.0 && vPart > 1.5 && vPart < 2.5 && vP.y < uBoot.w) roughnessFactor = 0.32;
 if (uFx.w > 0.0 && vPart < 0.5) roughnessFactor = 0.34;`)
-        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 if (uFx.w > 0.0 && vPart < 0.5) metalnessFactor = uFx.w;`);
-    };
+  };
+  return mat;
+}
+
+export function initGear({ scene, structures, body, state, hatY }) {
+  let kit = null, look = null, head = null;
+  const bare = structures.get('skin').meshes.filter((m) => m.userData.part !== 'Волосы');
+  const group = new THREE.Group(); group.name = 'gear'; scene.add(group);
+  const hats = new THREE.Group(); group.add(hats);
+  const u = {};
+  for (const k of ['Top', 'Bottom', 'Stripe', 'Vest', 'Apron', 'Tie']) u['u' + k] = { value: new THREE.Color() };
+  u.uGlove = { value: new THREE.Vector3() };
+  u.uOn = { value: new THREE.Vector4() }; // полосы, жилет, фартук, галстук
+  // исторический костюм: сапоги (высота), голые руки и ноги (высота обреза), блеск доспеха
+  u.uFx = { value: new THREE.Vector4() }; u.uOpen = { value: new THREE.Vector4() }; u.uBelly = { value: 0 }; u.uHem = { value: 0 };
+  for (const k of ['Boot', 'Collar', 'Cuff', 'Sash', 'Sleeve']) u['u' + k] = { value: new THREE.Vector4() };
+
+  // ---------------- форма ----------------
+  function buildUniform() {
+    const mat = fabric(u);
     const meshes = [];
     for (const src of structures.get('skin').meshes) {
       const p = src.userData.part || '';

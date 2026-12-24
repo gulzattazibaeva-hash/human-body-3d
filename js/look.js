@@ -22,21 +22,25 @@ function pnoise(nx, ny, seed) { // плавный шум, повторяется
 function fbmP(n, seed, oct = 4, ky = 1) { const L = []; for (let o = 0; o < oct; o++) L.push(pnoise(n << o, Math.max(1, Math.round((n << o) * ky)), seed + o * 17)); return (u, v) => { let s = 0, a = 0.5; for (const f of L) { s += a * f(u, v); a *= 0.5; } return s; }; }
 function worley(n, seed) { // ячейки: расстояние до границы соседней и номер ячейки
   const gx = grid(n, seed), gy = grid(n, seed + 1), gc = grid(n, seed + 2);
+  let lu = -1, lv = -1, last = null; // рисунок спрашивает одну и ту же точку по нескольку раз
   return (u, v) => {
+    if (u === lu && v === lv) return last;
+    lu = u; lv = v;
     const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y);
     let a = 9, b = 9, c = 0;
     for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) {
-      const k = ((j + q) % n + n) % n * n + ((i + p) % n + n) % n, d = Math.hypot(i + p + gx[k] - x, j + q + gy[k] - y);
+      const k = ((j + q) % n + n) % n * n + ((i + p) % n + n) % n, dx = i + p + gx[k] - x, dy = j + q + gy[k] - y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < a) { b = a; a = d; c = gc[k]; } else if (d < b) b = d;
     }
-    return [b - a, a, c];
+    return (last = [b - a, a, c]);
   };
 }
-// h(u,v) — высота, m(u,v) — маска цвета → текстура: наклон по u и v, высота, маска
-function detail(h, m) {
+// h(u,v) — высота, m(u,v) — маска цвета → текстура: наклон по u и v, высота, маска.
+// Считается по строкам: yield — место, где можно прерваться и дать нарисовать кадр
+function* detail(h, m) {
   const H = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
   let lo = 1e9, hi = -1e9, gm = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = h(i / N, j / N); H[j * N + i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const v = h(i / N, j / N); H[j * N + i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); } if (j % 8 === 7) yield; }
   const G = new Float32Array(N * N * 2), M = N - 1;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const a = H[j * N + ((i + 1) & M)] - H[j * N + ((i - 1) & M)], b = H[((j + 1) & M) * N + i] - H[((j - 1) & M) * N + i];
@@ -44,6 +48,7 @@ function detail(h, m) {
   }
   const k = 40 / Math.sqrt(gm / (N * N)); // средний наклон одинаков у всех рисунков
   for (let i = 0; i < N * N; i++) {
+    if (i % 2048 === 2047) yield;
     d[i * 4] = Math.max(0, Math.min(255, 128 + G[i * 2] * k)); d[i * 4 + 1] = Math.max(0, Math.min(255, 128 + G[i * 2 + 1] * k));
     d[i * 4 + 2] = 255 * (H[i] - lo) / (hi - lo || 1); d[i * 4 + 3] = 255 * Math.max(0, Math.min(1, m((i % N) / N, Math.floor(i / N) / N)));
   }
@@ -61,9 +66,19 @@ const TEX = {
   cloth() { const n = fbmP(4, 90), g = rng(5), j = grid(64, 6); return detail((u, v) => { const a = u * 32, b = v * 32, q = Math.floor(b); return Math.abs(Math.sin(Math.PI * a)) * 0.8 + 0.5 * Math.sin(2 * Math.PI * (b + Math.abs((a % 1) - 0.5))) + 0.15 * j[(q % 64) * 64 + Math.floor(u * 64) % 64]; }, (u, v) => n(u, v)); },
   fiber() { const a = pnoise(2, 90, 11), b = pnoise(3, 26, 12), c = pnoise(5, 210 >> 1, 13), m = fbmP(3, 15, 3, 3); return detail((u, v) => a(u, v) * 0.9 + st(b(u, v), 0.25, 0.7) * 1.1 + c(u, v) * 0.4, (u, v) => m(u, v)); },
 };
-const cache = {};
-const tex = (k) => (cache[k] ||= TEX[k]());
-export const setAniso = (n) => { for (const t of Object.values(cache)) if (t.anisotropy !== n) { t.anisotropy = n; t.needsUpdate = true; } };
+const cache = {}, started = {};
+let aniso = 4;
+const step = (k) => { const r = (started[k] ||= TEX[k]()).next(); if (r.done) { cache[k] = r.value; r.value.anisotropy = aniso; } };
+const tex = (k) => { while (!cache[k]) step(k); return cache[k]; };
+export const setAniso = (n) => { aniso = n; for (const t of Object.values(cache)) if (t.anisotropy !== n) { t.anisotropy = n; t.needsUpdate = true; } };
+// На заставке видны только кожа и ткань. Остальные рисунки (кости, мышцы, органы) готовятся понемногу,
+// по 3 мс за раз, уже после её появления; если орган открыли раньше — рисунок досчитается сразу
+export function restOfTextures() {
+  const t = performance.now(), k = Object.keys(TEX).find((q) => !cache[q]);
+  if (!k) return;
+  while (!cache[k] && performance.now() - t < 3) step(k);
+  setTimeout(restOfTextures, 40);
+}
 
 // ---------------- общие части шейдера ----------------
 const FRAG = `
@@ -136,7 +151,7 @@ export function dress(m, kind) {
   m.forceSinglePass = true; // прозрачное двустороннее — за один проход, а не за два
   const own = KIND[kind] ? kind : null, [t, size, bump, code] = KIND[own || 'plain'];
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
-  const U = own ? { uDet: { value: tex(t) }, uDetS: { value: size ? 1 / size : 1 }, uDetB: { value: bump } } : {};
+  const U = own ? { uDet: { get value() { return tex(t); } }, uDetS: { value: size ? 1 / size : 1 }, uDetB: { value: bump } } : {};
   if (own === 'muscle') { m.map = null; m.defines = { ...m.defines, DET_UV: '' }; }
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r);

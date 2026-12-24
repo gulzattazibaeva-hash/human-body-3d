@@ -8,7 +8,8 @@ import { DATA, SYSTEMS, FIELD_LABELS } from './data.js';
 import { initQuiz } from './quiz.js';
 import { initLab } from './lab.js';
 import { initPose } from './pose.js';
-import { initLook, initStudio } from './look.js';
+import { initLook, initStudio, restOfTextures } from './look.js';
+import { warmShaders } from './early.js';
 import { initPerf, initLimiter, settings, saveSettings, wantAA } from './perf.js';
 import { initSettings } from './settings.js';
 import { initZoo } from './zoo.js';
@@ -109,10 +110,19 @@ for (const e of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydow
 let zoo = null, extras = null, game = null;
 let body, structures, lab = null, ager = null, poser = null, look = null;
 const meshList = [];
+let sizeWas = [0, 0];
 
 // ---------------- построение ----------------
-setTimeout(() => {
+document.body.classList.add('intro-on'); // до первого замера: на заставке сцена во весь экран
+perf.setQuality(settings.q); // от уровня графики зависят свет и шейдеры
+onResize();
+let begun = false;
+function build() {
+  if (begun) return;
+  begun = true;
   try {
+    warmShaders({ renderer, scene, camera, perf }); // видеокарта готовит шейдеры, пока процессор считает модель
+    perf.again();
     body = buildBody();
     structures = body.structures;
     scene.add(body.root);
@@ -125,12 +135,12 @@ setTimeout(() => {
     buildUI();
     setupAge();
     lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
-    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), setSnow: (on) => extras.setSnow(on) });
+    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), setSnow: (on) => extras.setSnow(on), catOpen: () => settings.dev || !!diary.cat, light: (c, k) => { mood = c && { c: new THREE.Color(c), k }; wake(1500); } });
     game = initGame({ scene, camera, controls, stage, panel: $('#gameInfo'), atlas: $('#atlas'), esc, structures, state, body, zoo, toast, wake, applyLayers, flyTo, focusOn, pick, cast, setHighlight, portrait, setSex, getSex: () => ager.fem, setAge: (a, o) => { if (a !== null) setAge(a, o); return ager.age; }, switchView, openAtlas: (id) => { switchView('atlas'); select(id); } });
     perf.onResize = onResize;
     perf.onLevel = (L) => zoo.setLevel(L);
     perf.setQuality(settings.q);
-    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { zoo.choose(k); switchView('zoo'); }, meetCat: () => { diary.cat = true; saveDiary(); zoo.meet(); switchView('zoo'); }, onDev });
+    extras = initSettings({ perf, limiter, scene, studio, body, stage, state, wake, toast, switchView, openLab: (id) => { switchView('lab'); lab.open(id); }, openWoman: () => { switchView('atlas'); setSex(true); applyLayers(['skin']); toast('Женская модель открыта. Вернуть мужчину — кнопкой вверху.'); }, openPet: (k) => { if (k === 'floor') zoo.floor(true); else { zoo.floor(false); zoo.choose(k); } switchView('zoo'); }, meetCat: () => { diary.cat = true; saveDiary(); zoo.meet(); switchView('zoo'); }, onDev });
     lab.intro(true); introCam();
     applyVisibilityImmediate();
     onResize();
@@ -139,10 +149,13 @@ setTimeout(() => {
     console.error(err);
     $('#loading').innerHTML = `<p style="color:#f87171">Ошибка построения модели: ${esc(err.message)}</p>`;
   }
-}, 30);
+}
+// сначала на экране появляется «Загрузка», потом начинается тяжёлая работа;
+// второй способ — для вкладки, открытой в фоне: кадров в ней нет
+requestAnimationFrame(() => setTimeout(build, 0));
+setTimeout(build, 200);
 
 // ---------------- заставка: танцор и кнопка «Начать» ----------------
-document.body.classList.add('intro-on');
 const introOn = () => document.body.classList.contains('intro-on');
 const introRest = [$('.topbar'), $('#left'), $('#info'), $('#labInfo'), $('#gameInfo')]; // пока открыта заставка, сюда не попасть и с клавиатуры
 introRest.forEach((el) => (el.inert = true));
@@ -545,6 +558,9 @@ function updateLabels() {
 
 // ---------------- главный цикл ----------------
 const clock = new THREE.Clock();
+// танцпол чуть подкрашивает главный свет; когда музыка кончилась, цвет возвращается
+const DAY = new THREE.Color(0xfff0df), toCol = new THREE.Color(); let mood = null, tinted = false;
+function moodLight(dt) { if (!mood && !tinted) return; tinted = true; const c = studio.key.color; toCol.copy(DAY); if (mood) toCol.lerp(mood.c, mood.k); c.lerp(toCol, Math.min(1, dt * 3)); if (!mood && Math.abs(c.r - DAY.r) + Math.abs(c.g - DAY.g) + Math.abs(c.b - DAY.b) < 0.004) { c.copy(DAY); tinted = false; } }
 let heartPh = 0, breathPh = 0;
 let lastPick = 0, tt = 0;
 let lastDraw = 0, opened = false;
@@ -577,7 +593,7 @@ function loop(now = performance.now()) {
   camWas.copy(camera.matrixWorld);
   if (!moved && !busy(now) && !(pointer && pointer.fresh)) { lastDraw = 0; limiter.count(false); return; }
   limiter.count(true);
-  extras.update(dt, t);
+  extras.update(dt, t); if (!extras.disco) moodLight(dt);
   if (zoo.active) {
     zoo.update(dt, t);
     if (!perf.gate(camera)) { lastDraw = 0; return; }
@@ -629,7 +645,7 @@ function loop(now = performance.now()) {
   perf.adapt(raw, lastDraw); lastDraw = 1; // до отрисовки: смена размера стирает кадр
   renderer.render(scene, camera);
   updateLabels();
-  if (!opened) { opened = true; $('#loading').classList.add('done'); if (introOn()) $('#introStart').focus({ preventScroll: true }); }
+  if (!opened) { opened = true; setTimeout(restOfTextures, 600); $('#loading').classList.add('done'); if (introOn()) $('#introStart').focus({ preventScroll: true }); }
 }
 
 // тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее
@@ -742,7 +758,7 @@ function onResize() {
   const w = stage.clientWidth, h = viewH();
   if (!w || !h) return;
   canvas.style.height = h + 'px';
-  renderer.setSize(w, h, false);
+  if (w !== sizeWas[0] || h !== sizeWas[1]) { sizeWas = [w, h]; renderer.setSize(w, h, false); } // смена размера холста ждёт видеокарту — без нужды не трогаем
   wake();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -1020,7 +1036,7 @@ function onDev(on) {
   if (!on) setSex(false);
   document.body.classList.toggle('dev', on);
   if (!on && zoo.active) switchView('atlas');
-  if (!on) zoo.choose('dog');
+  if (!on) { zoo.floor(false); zoo.choose('dog'); }
   lab.setDev(on);
 }
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));

@@ -59,23 +59,28 @@ function limb(pts, rf) {
 
 // ---------------- сетка: surface nets на разреженной решётке ----------------
 // box: [x0,y0,z0, x1,y1,z1]; cut — грани коробки, где поверхность обрывается ровно по плоскости
-export function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, stop = null } = {}) {
+export function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, stop = null, quick = false } = {}) {
   const nx = Math.round((box[3] - box[0]) / h), ny = Math.round((box[4] - box[1]) / h), nz = Math.round((box[5] - box[2]) / h);
   const X = nx + 1, Y = ny + 1, Z = nz + 1, F = new Float32Array(X * Y * Z).fill(NaN);
   const at = (i, j, k) => (k * Y + j) * X + i;
-  const B = 6, live = [];
+  const B = 6, b = 2, live = [];
   const val = (i, j, k) => { const q = at(i, j, k); let v = F[q]; if (v !== v) v = F[q] = f(box[0] + i * h, box[1] + j * h, box[2] + k * h); return v; };
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
     const c = B / 2, d = f(box[0] + (i + c) * h, box[1] + (j + c) * h, box[2] + (k + c) * h);
     if (Math.abs(d) < B * h * 1.9) live.push([i, j, k]);
   }
+  // quick: внутри блока — кубики 2×2×2, далёкие от поверхности не считаем вовсе. Только для плавных форм человека:
+  // у животных функция меняется резче, и так терялись бы точки поверхности
+  const near = new Uint8Array(27).fill(1), sub = b * h * 1.9;
+  const scan = (bi, bj, bk) => { for (let q = 0, k = 0; k < 3; k++) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++, q++) near[q] = Math.abs(f(box[0] + (bi + i * b + 1) * h, box[1] + (bj + j * b + 1) * h, box[2] + (bk + k * b + 1) * h)) < sub ? 1 : 0; };
   const id = new Int32Array(nx * ny * nz).fill(-1), P = [], cells = [];
   const ci = (i, j, k) => (k * ny + j) * nx + i;
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], g = new Float64Array(8);
-  for (const [bi, bj, bk] of live) for (let k = bk; k < Math.min(nz, bk + B); k++) for (let j = bj; j < Math.min(ny, bj + B); j++) for (let i = bi; i < Math.min(nx, bi + B); i++) {
+  for (const [bi, bj, bk] of live) { if (quick) scan(bi, bj, bk); for (let k = bk; k < Math.min(nz, bk + B); k++) for (let j = bj; j < Math.min(ny, bj + B); j++) for (let i = bi; i < Math.min(nx, bi + B); i++) {
+    if (!near[((k - bk >> 1) * 3 + (j - bj >> 1)) * 3 + (i - bi >> 1)]) continue;
     if (stop && i >= stop[0] && j < stop[1]) continue; // дальше — другая сетка (кисть)
     let m = 0;
-    for (let q = 0; q < 8; q++) { g[q] = val(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2)); if (g[q] < 0) m |= 1 << q; }
+    for (let q = 0; q < 8; q++) { const v = g[q] = val(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2)); if (v < 0) m |= 1 << q; }
     if (!m || m === 255) continue;
     let x = 0, y = 0, z = 0, n = 0;
     for (const [a, b] of E) {
@@ -85,7 +90,7 @@ export function mesh(f, box, h, { cutX0 = false, cutY0 = false, cutY1 = false, s
     }
     id[ci(i, j, k)] = P.length / 3; cells.push([i, j, k]);
     P.push(box[0] + (i + x / n) * h, box[1] + (j + y / n) * h, box[2] + (k + z / n) * h);
-  }
+  } }
   const idx = [], quad = (a, b, c, d, fl) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (fl) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c); };
   for (const [i, j, k] of cells) {
     const s = val(i, j, k) < 0, me = id[ci(i, j, k)];
@@ -279,7 +284,7 @@ export function buildSculpt({ TW, TD, TZ, finger }) {
   const weights = (m, w = armW) => { const a = new Float32Array(m.P.length / 3); for (let i = 0; i < a.length; i++) a[i] = 4 + w(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]); return a; };
   const parts = [];
   {
-    const m = mesh(bodyF, [0, FCUT, -0.154, 0.33, FCUT + 278 * h, 0.154], h, { cutX0: true, cutY0: true, stop: [Math.round(0.215 / h), HROW] });
+    const m = mesh(bodyF, [0, FCUT, -0.154, 0.33, FCUT + 278 * h, 0.154], h, { quick: true, cutX0: true, cutY0: true, stop: [Math.round(0.215 / h), HROW] });
     const w = weights(m), F = { torso: [], sh: [], arm: [], leg: [] };
     for (let i = 0; i < m.idx.length; i += 3) {
       const [a, b, c] = [m.idx[i], m.idx[i + 1], m.idx[i + 2]], x = (m.P[a * 3] + m.P[b * 3] + m.P[c * 3]) / 3, y = (m.P[a * 3 + 1] + m.P[b * 3 + 1] + m.P[c * 3 + 1]) / 3;
@@ -289,7 +294,7 @@ export function buildSculpt({ TW, TD, TZ, finger }) {
     const ex = { aLimb: { a: w, n: 1 } };
     parts.push({ geo: toGeo(m, 0, F.torso, ex), part: 'Туловище и шея', anchor: true });
     for (const s of [-1, 1]) parts.push({ geo: toGeo(m, s, F.sh, ex), part: 'Плечо' }, { geo: toGeo(m, s, F.arm, ex), part: 'Рука' }, { geo: toGeo(m, s, F.leg, ex), part: 'Нога' });
-    const fm = mesh(leg, [0.03, -0.004, -0.1, 0.165, FCUT, 0.19], 0.104 / 32, { cutY1: true }), hm = mesh(hand, [0.225, 0.672, -0.035, 0.34, HCUT, 0.065], (HCUT - 0.672) / 94, { cutY1: true });
+    const fm = mesh(leg, [0.03, -0.004, -0.1, 0.165, FCUT, 0.19], 0.104 / 32, { quick: true, cutY1: true }), hm = mesh(hand, [0.225, 0.672, -0.035, 0.34, HCUT, 0.065], (HCUT - 0.672) / 94, { quick: true, cutY1: true });
     const fe = { aLimb: { a: weights(fm, () => 0), n: 1 } }, he = { aLimb: { a: weights(hm, () => 1), n: 1 } };
     for (const s of [-1, 1]) parts.push({ geo: toGeo(fm, s, fm.idx, fe), part: 'Стопа' }, { geo: toGeo(hm, s, hm.idx, he), part: 'Кисть' });
   }
@@ -370,7 +375,7 @@ export function buildSculpt({ TW, TD, TZ, finger }) {
     cloth.hem = edge(shirtB, (t, r) => [r * Math.sin(t), 0.949, -0.008 + r * Math.cos(t)], 0.03, 0.3, 64, 0.0015);
   }
   {
-    const m = mesh(shirtF, [0, 0.93, -0.16, 0.32, 0.93 + 90 * 0.007, 0.16], 0.007, { cutX0: true });
+    const m = mesh(shirtF, [0, 0.93, -0.16, 0.32, 0.93 + 90 * 0.007, 0.16], 0.007, { quick: true, cutX0: true });
     const col = tint(m, (x, y, z) => {
       const a = along(x, y), sleeve = x > 0.15 && a > 0;
       let v = 1;
@@ -381,7 +386,7 @@ export function buildSculpt({ TW, TD, TZ, finger }) {
     cloth.shirt = toGeo(m, 0, m.idx, { aLimb: { a: weights(m), n: 1 }, color: { a: col, n: 3 } });
   }
   {
-    const m = mesh(shortsF, [0, 0.545, -0.154, 0.21, 0.545 + 64 * 0.007, 0.154], 0.007, { cutX0: true });
+    const m = mesh(shortsF, [0, 0.545, -0.154, 0.21, 0.545 + 64 * 0.007, 0.154], 0.007, { quick: true, cutX0: true });
     const col = tint(m, (x, y, z) => ((y < 0.578 && y > 0.571) ? 0.6 : Math.abs(z + 0.004) < 0.007 && x > 0.12 ? 2.6 : 1));
     cloth.shorts = toGeo(m, 0, m.idx, { aLimb: { a: weights(m, () => 0), n: 1 }, color: { a: col, n: 3 } });
   }
@@ -398,7 +403,7 @@ export function buildSculpt({ TW, TD, TZ, finger }) {
       const q = Math.min(ell(x, 0.02, z, 0.1, 0.02, 0.097, 0.0535, 0.05, 0.0975), smin(ell(x, 0.02, z, 0.0865, 0.02, -0.045, 0.0385, 0.05, 0.05), ell(x, 0.02, z, 0.095, 0.02, 0.02, 0.041, 0.05, 0.075), 0.03), ell(x, 0.02, z, 0.076, 0.02, 0.146, 0.034, 0.05, 0.0475));
       return smax(q, Math.abs(y - 0.0115) - 0.0115 - 0.004 * smoothstep(0.1, 0.18, z), 0.006);
     };
-    const mu = mesh(up, [0.03, 0.006, -0.1, 0.165, 0.112, 0.205], 0.0048), ms = mesh((x, y, z) => smin(so(x, y, z), 1, 0.02), [0.03, -0.004, -0.108, 0.165, 0.036, 0.205], 0.0045);
+    const mu = mesh(up, [0.03, 0.006, -0.1, 0.165, 0.112, 0.205], 0.0048, { quick: true }), ms = mesh((x, y, z) => smin(so(x, y, z), 1, 0.02), [0.03, -0.004, -0.108, 0.165, 0.036, 0.205], 0.0045, { quick: true });
     cloth.shoes = [-1, 1].map((s) => toGeo(mu, s, mu.idx, { aLimb: { a: weights(mu, () => 0), n: 1 } }));
     cloth.soles = [-1, 1].map((s) => toGeo(ms, s, ms.idx, { aLimb: { a: weights(ms, () => 0), n: 1 } }));
     // носок обтягивает щиколотку

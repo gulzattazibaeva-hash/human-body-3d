@@ -134,7 +134,7 @@ export function initPerf({ renderer, scene, studio }) {
     return m;
   })();
   const api = {
-    add, pending: false, ratio: 1, fps: 0, onResize: null, onLevel: null,
+    add, dress, pending: false, ratio: 1, fps: 0, onResize: null, onLevel: null,
     get level() { return level; }, get L() { return LEVELS[level]; },
     info: () => renderer.info.render,
     // Новые шейдеры видеокарта готовит секундами. Не ждём её на месте (страница бы замерла),
@@ -152,11 +152,12 @@ export function initPerf({ renderer, scene, studio }) {
     // вернуть полные сетки (для точных лучей по коже)
     full() { for (const it of items) put(it, it.full, '|'); },
     setHem(y) { hem = y + 0.02; },
+    again() { first = true; }, // следующий apply() настроит всё заново
     apply(lv, keepRatio) {
       const was = level; level = lv;
       const L = LEVELS[lv], max = capOf(lv);
       ratio = keepRatio ? Math.min(ratio, max) : max;
-      api.ratio = ratio; renderer.setPixelRatio(ratio);
+      dots();
       if (was !== lv || first) {
         first = false;
         for (const m of mats) look(m);
@@ -200,7 +201,8 @@ export function initPerf({ renderer, scene, studio }) {
   const done = new WeakMap(), note = document.querySelector('#gpuNote');
   let asked = 0;
   let sum = 0, n = 0, calm = 0, skip = 2;
-  const resize = () => { api.ratio = ratio; renderer.setPixelRatio(ratio); if (api.onResize) api.onResize(); };
+  function dots() { api.ratio = ratio; if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio); }
+  const resize = () => { dots(); if (api.onResize) api.onResize(); };
   return api;
 }
 

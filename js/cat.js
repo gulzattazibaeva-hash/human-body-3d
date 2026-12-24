@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { smin, smax, ell, chain, mesh, toGeo } from './sculpt.js';
 import { varTube, V, rng, fbm, smoothstep } from './geometry.js';
 import { dress } from './look.js';
+import { poseUniforms, poseCode, touchPoints } from './petpose.js';
 
 // ---------------- форма тела ----------------
 const TAIL = [[0, 0.512, -0.385], [0, 0.497, -0.48], [0, 0.44, -0.585], [0, 0.4, -0.69], [0, 0.425, -0.79], [0, 0.5, -0.86], [0, 0.585, -0.87]];
@@ -108,10 +109,14 @@ function paintCat(g, coat) {
 const f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(', ')})`, f1 = (x) => x.toFixed(4);
 // M: heart — центр сердца, eyeY, br — где дышит грудь [z0, z1, z2, z3, y0, y1], tail — [начало, длина],
 // o — где поворачивается голова, hz и hy — где она начинается, big — насколько крупнее, shift — куда сдвинута
-const moveCode = (M) => `
-uniform vec2 uTail, uHead, uWalk; uniform float uBr, uBeat, uEye;
-vec3 catTurn(vec3 v, float w) { float a = uHead.x * w, b = uHead.y * w, c = cos(a), s = sin(a); v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz; v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z); return v; }
-float catHead(vec3 p) { return smoothstep(${f1(M.hz[0])}, ${f1(M.hz[1])}, p.z) * smoothstep(${f1(M.hy[0])}, ${f1(M.hy[1])}, p.y); }
+const moveCode = (M, R) => `
+uniform vec2 uTail, uHead, uWalk; uniform float uBr, uBeat, uEye;${poseCode(R)}
+vec3 catTurn(vec3 v, float w) { if (uBend.z != 0.0) v = pZ(v, uBend.z * w); float a = uHead.x * w, b = uHead.y * w, c = cos(a), s = sin(a); v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz; v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z); return v; }
+float catHead(vec3 p) {
+#ifdef PET_SPEC
+  return 1.0; // очки держатся на голове целиком
+#endif
+  return smoothstep(${f1(M.hz[0])}, ${f1(M.hz[1])}, p.z) * smoothstep(${f1(M.hy[0])}, ${f1(M.hy[1])}, p.y); }
 vec3 catMove(vec3 p) {
 #ifdef CAT_HEART
   vec3 hc = ${f3(M.heart)}; p = hc + (p - hc) * (1.0 + 0.07 * uBeat);
@@ -119,25 +124,29 @@ vec3 catMove(vec3 p) {
 #ifdef CAT_EYE
   p.y = ${f1(M.eyeY)} + (p.y - ${f1(M.eyeY)}) * uEye; p.z -= (1.0 - uEye) * 0.006;
 #endif
+#ifdef PET_SPEC
+  { vec3 h = ${f3(R.temple)}; p = h + pX(p - h, -0.62 * uSpec.x); p.y -= 0.013 * uSpec.y; p.z += 0.009 * uSpec.y; }
+#endif
   float b = smoothstep(${f1(M.br[0])}, ${f1(M.br[1])}, p.z) * (1.0 - smoothstep(${f1(M.br[2])}, ${f1(M.br[3])}, p.z)) * smoothstep(${f1(M.br[4])}, ${f1(M.br[5])}, p.y);
   p.x *= 1.0 + uBr * 0.05 * b; p.y -= uBr * 0.007 * b * smoothstep(${f1(M.br[5] + 0.12)}, ${f1(M.br[5] - 0.02)}, p.y);
   // шаг: лапы идут накрест, поднимаются на ходу вперёд
   float lg = uWalk.y * smoothstep(${f1(M.leg[0])}, ${f1(M.leg[0] * 0.2)}, p.y); if (lg > 0.0) { float ph = uWalk.x + (p.x * (p.z - ${f1(M.leg[1])}) > 0.0 ? 0.0 : 3.1416); p.z += sin(ph) * lg * ${f1(M.leg[2])}; p.y += max(0.0, cos(ph)) * lg * ${f1(M.leg[2] * 0.55)}; }
   float s = clamp((${f1(M.tail[0])} - p.z) / ${f1(M.tail[1])}, 0.0, 1.0); p.x += uTail.x * s * s; p.y += uTail.y * s * s;
-  vec3 o = ${f3(M.o)}; float w = catHead(p); return o + catTurn(p - o, w) * (1.0 + ${f1(M.big)} * w) + ${f3(M.shift || [0, 0, 0])} * w;
+  vec3 o = ${f3(M.o)}; float w = catHead(p); p = o + catTurn(p - o, w) * (1.0 + ${f1(M.big)} * w) + ${f3(M.shift || [0, 0, 0])} * w;
+  vec3 nn = vec3(0.0); petPose(position, p, nn); return p;
 }`;
 
 // ---------------- сборка ----------------
 // сначала шерсть и мордочка (этого хватает для игры), внутренности — вызовом inside()
 export const buildPet = async (S, { structures, step }) => {
   const group = new THREE.Group(), parts = new Map(), mats = [], sdf = S.sdf, M0 = S.move;
-  const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uWalk: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 } }, MOVE = moveCode(M0);
+  const U = { uTail: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uWalk: { value: new THREE.Vector2() }, uBr: { value: 0 }, uBeat: { value: 0 }, uEye: { value: 1 }, ...poseUniforms() }, MOVE = moveCode(M0, S.rig);
   function patch(m) {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r); Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + MOVE)
-        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = catTurn(objectNormal, catHead(position));')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = catTurn(objectNormal, catHead(position)); { vec3 q = position; petPose(position, q, objectNormal); }')
         .replace('#include <project_vertex>', 'transformed = catMove(transformed);\n#include <project_vertex>');
     };
     m.customProgramCacheKey = () => key + '|' + S.id;
@@ -378,7 +387,7 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
     irisT.needsUpdate = true;
   }
   setCoat(S.coats[0].id);
-  return { group, parts, mats, U, point, fuzz, inside, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
+  return { group, parts, mats, U, mat, touch: touchPoints(rough, S.rig), point, fuzz, inside, shells, setCoat, setFur(n) { const k = Math.min(MAX, n); shells.instanceCount = k; uN.value = k ? MAX / k : 1; fuzz.userData.off = !k; } };
 };
 
 // ---------------- кот ----------------
@@ -387,6 +396,9 @@ export const CAT = {
   id: 'cat', wait: 'Кошка крадётся…', sdf: catSDF, box: [0, -0.012, -0.93, 0.156, 0.84, 0.57], furAt: [0, 0.57, -0.1], slit: true,
   coats: COATS, paint: paintCat,
   move: { heart: [0.004, 0.415, 0.145], eyeY: 0.6795, br: [-0.16, 0.02, 0.2, 0.34, 0.3, 0.38], tail: [-0.4, 0.47], o: [0, 0.62, 0.36], hz: [0.28, 0.4], hy: [0.5, 0.6], big: 0.2, leg: [0.34, -0.05, 0.085] },
+  // чертёж суставов: [плечо, локоть, запястье, подушечка], [бедро, колено, пятка, подушечка]; дальше — где что сгибается
+  rig: { J: [[[0.058, 0.44, 0.19], [0.066, 0.315, 0.158], [0.061, 0.115, 0.19], [0.06, 0, 0.212]], [[0.05, 0.455, -0.305], [0.076, 0.3, -0.235], [0.07, 0.145, -0.36], [0.069, 0, -0.322]]], top: 0.51, low: 0.345, zm: -0.04, zw: [0.08, 0.17], spine: [0, 0.5, -0.08], sz: [-0.27, 0.12], neck: [0, 0.53, 0.24], nz: [0.16, 0.33], ny: [0.42, 0.55], tail: [0, 0.51, -0.39], tz: [-0.39, -0.56], temple: [0, 0.69, 0.395], tip: [0, 0.585, -0.87], k: 1, tailUp: 1.25 },
+  face0: { x: 0.0335, y: 0.6815, z: 0.503, w: 6, t: 0.12, a: 0.0265, b: 0.0215, r: 0.0021, gap: 0.0065, back: 0.4 },
   thin: (y, z) => smoothstep(0.4, 0.46, z) * smoothstep(0.56, 0.6, y),
   tendon: (y, z) => Math.max(smoothstep(0.12, 0.07, y), smoothstep(0.17, 0.13, y) * (z < -0.33 ? 1 : 0)),
   ear: (x, y, z) => y > 0.728 && z > 0.36,

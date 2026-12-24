@@ -7,7 +7,7 @@
 //  Числа — округлённые средние значения, у людей они различаются.
 // =============================================================
 import * as THREE from 'three';
-import { interp, smoothstep } from './geometry.js';
+import { interp, smoothstep, worldOf } from './geometry.js';
 import { womanPoint } from './woman.js';
 
 export const ADULT_AGE = 30;
@@ -269,6 +269,11 @@ if (uOld > 0.01) {
   mat.needsUpdate = true;
 }
 
+export function agePatch(m, uniforms) {
+  if (m.userData.kind === 'hair') patchHair(m, uniforms);
+  else if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
+}
+
 // =============================================================
 //  initAge — подготовка модели; set(age) перестраивает тело
 // =============================================================
@@ -280,13 +285,7 @@ export function initAge(body) {
   const movers = [anim.heart, ...anim.lungs, anim.diaphragm].map((o) => ({ o, p: o.position.clone() }));
 
   function capture(mesh) {
-    const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal;
-    const M = mesh.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M), v = new THREE.Vector3();
-    const P = new Float32Array(pos.count * 3), Q = nor ? new Float32Array(pos.count * 3) : null;
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
-      if (Q) { v.fromBufferAttribute(nor, i).applyMatrix3(NM).normalize(); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z; }
-    }
+    const g = mesh.geometry, { P, N: Q } = worldOf(mesh);
     if (skin.has(mesh)) g.setAttribute('aRest', new THREE.BufferAttribute(P, 3));
     return { mesh, P, Q, box: new THREE.Box3(), soft: false };
   }
@@ -294,10 +293,7 @@ export function initAge(body) {
   for (const s of structures.values()) { const l = s.meshes.map(capture); for (const it of l) it.soft = +(s.id === 'skin' || s.systems[0] === 'muscles'); items.set(s, l); }
   const clothItems = [];
   clothes.traverse((m) => { if (m.isMesh) clothItems.push(Object.assign(capture(m), { soft: 2 })); });
-  for (const m of structures.get('skin').materials) {
-    if (m.userData.kind === 'hair') patchHair(m, uniforms);
-    else if (m.userData.kind !== 'eye') patchSkin(m, uniforms);
-  }
+  for (const m of structures.get('skin').materials) agePatch(m, uniforms);
 
   const flows = [];
   for (const s of structures.values()) for (const e of s.extras) for (const f of e.userData.flows) flows.push({ tab: f.table.pts, rest: Float32Array.from(f.table.pts) });

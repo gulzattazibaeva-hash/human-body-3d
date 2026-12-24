@@ -14,7 +14,7 @@ export function initRegalia({ put, lathe, std, surf, hose, Y0, headMesh, get }) 
   const gold = (c = '#d9ab3a') => std(c, { metalness: 0.65, roughness: 0.32 });
   const cloth = (c, o) => std(c, { roughness: 0.92, envMapIntensity: 0.3, ...o });
   const front = (x, y) => surf(x, y) + 0.011 + bulge(get().belly, x, y);
-  const stay = (m, v = 2) => { m.geometry.setAttribute('aLimb', new THREE.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count).fill(v), 1)); return m; };
+  const stay = (m, v = 2) => { m.geometry.setAttribute('aLimb', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(v), 1)); return m; };
   // сетка (u, v) → точка
   function sheet(nu, nv, f, mat, wrap = false) {
     const pos = [], idx = [], col = [], c = new THREE.Color(1, 1, 1);

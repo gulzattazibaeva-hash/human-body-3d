@@ -1,12 +1,15 @@
 // =============================================================
 //  zoo.js — животные. Пёс Пульс живёт в игре и доступен всем, кошка
 //  Снежинка прячется в секретном режиме. Слои, подписи, карточки
-//  органов, сравнение с человеком, походка и сценки.
+//  органов, сравнение с человеком, походка, сценки и танцпол.
 // =============================================================
 import * as THREE from 'three';
 import { buildPet, CAT } from './cat.js';
 import { DOG, DOG_INFO, DOG_TABLE, DOG_ASK } from './dog.js';
 import { bark, pant, purr, meow, tsk, chime } from './sound.js';
+import { makeSpecs, DEFAULT } from './specs.js';
+import { initPetStage } from './petstage.js';
+import { settings } from './perf.js';
 
 const LAYERS = [['fur', 'Шерсть', '#c99a62'], ['muscles', 'Мышцы', '#c0392b'], ['skeleton', 'Скелет', '#e8dcc2'], ['organs', 'Органы', '#e6805a'], ['vessels', 'Сосуды', '#e53950'], ['nerves', 'Нервы', '#f2cf4a']];
 const PRESET = [['Снаружи', ['fur']], ['Мышцы', ['muscles']], ['Скелет', ['skeleton']], ['Органы', ['fur', 'organs']], ['Сосуды', ['fur', 'vessels', 'organs']], ['Нервы', ['fur', 'nerves', 'skeleton']], ['Всё внутри', ['fur', 'skeleton', 'organs', 'vessels', 'nerves']]];
@@ -93,10 +96,10 @@ const PETS = {
   dog: { S: DOG, INFO: DOG_INFO, TABLE: DOG_TABLE, ASK: DOG_ASK, name: 'Собака', nick: 'Пёс Пульс', whole: 'Вся собака', ask: 'Спросите про собаку', of: 'собаки', z: 0, hr: 95, rr: 22, wag: [0.1, 5.2, 0.02], y: 0.47, d: 1.13, up: [[0, 0.93, 0.53], [0, 0.93, -0.74], [0, 0.7, 0]], dn: [[0.07, 0, 0.27], [0.07, 0, -0.32]] },
 };
 
-export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake, toast, isDev, backToGame, openDev, setSnow }) {
+export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake, toast, isDev, backToGame, openDev, setSnow, light, catOpen }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const zoo = { active: false, kind: 'cat', pets: PETS, get cat() { return P.full ? P.pet : null; }, get name() { return P.nick; } };
-  let P = PETS.cat, on = new Set(['fur']), sel = null, level = null, min = false, ask = -1;
+  const zoo = { active: false, kind: 'cat', pets: PETS, get cat() { return P.full ? P.pet : null; }, get name() { return floor ? `Танцпол: ${dance.name}` : P.nick; } };
+  let P = PETS.cat, floor = false, on = new Set(['fur']), sel = null, level = null, min = false, ask = -1;
   const canvas = renderer.domElement, tip = document.querySelector('#tooltip');
   const box = document.createElement('div'); box.className = 'zoo-labels'; box.hidden = true;
   box.innerHTML = '<svg aria-hidden="true"><path/></svg>'; stage.append(box);
@@ -105,7 +108,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   const load = document.createElement('div'); load.className = 'zoo-load'; load.hidden = true; stage.append(load);
 
   const home = (dur = 900) => {
-    const k = stage.clientWidth / Math.max(1, stage.clientHeight), phone = innerWidth <= 900, d = Math.max(2.15, 2.75 / Math.max(0.42, k) * 0.88) * P.d;
+    const k = stage.clientWidth / Math.max(1, stage.clientHeight), phone = innerWidth <= 900, d = Math.max(2.15, (phone ? 2.42 : 2.7) / Math.max(0.42, k)) * P.d;
     const y = P.y - (phone ? 0.41 * P.d : 0); // на телефоне снизу панель: зверь стоит выше неё
     flyTo(new THREE.Vector3(0.86, 0.22, 0.42).normalize().multiplyScalar(d).add(new THREE.Vector3(0, y, 0)), new THREE.Vector3(0, y, 0), dur);
   };
@@ -116,6 +119,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     q.job ||= buildPet(q.S, { structures: body.structures, step }).then((pet) => {
       pet.group.position.z = q.z; pet.group.visible = false; scene.add(pet.group);
       if (q.coat !== q.S.coats[0].id) pet.setCoat(q.coat);
+      q.specs = makeSpecs(pet, q.S); q.specs.set({ ...DEFAULT[kind], ...((settings.specs || {})[kind] || {}) });
       q.pet = pet; perf.add(pet.group, { cell: 0.0095 }); if (level) pet.setFur(level.fur);
       return pet;
     });
@@ -128,7 +132,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   };
   function build() {
     const q = P;
-    zoo.need(q === PETS.cat ? 'cat' : 'dog', true).then(() => { if (P === q) { load.hidden = true; if (zoo.active) place(); } }, (e) => { console.error(e); load.hidden = false; load.textContent = 'Не получилось собрать модель. Обновите страницу.'; });
+    zoo.need(q === PETS.cat ? 'cat' : 'dog', true).then(() => { if (P === q) { load.hidden = true; if (zoo.active && !floor) place(); } }, (e) => { console.error(e); load.hidden = false; load.textContent = 'Не получилось собрать модель. Обновите страницу.'; });
   }
   // поставить выбранного зверя на подиум
   function place() {
@@ -143,7 +147,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     if (sel) { sel = null; glow(); }
     P = PETS[kind]; zoo.kind = kind; ask = -1; petUntil = 0; tip.hidden = true;
     for (const s of [...on]) if (!LAYERS.some((l) => l[0] === s)) on.delete(s);
-    if (zoo.active) { place(); if (!P.full) build(); home(); }
+    if (zoo.active && !floor) { place(); if (!P.full) build(); home(); }
   }
   const cat = () => zoo.cat;
   const inner = () => [...on].some((l) => l !== 'fur');
@@ -159,7 +163,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
       M.opacity = op; M.depthWrite = !tr; m.renderOrder = tr ? (s.layer === 'fur' ? 12 : 8) : 2; m.castShadow = !tr;
       m.userData.solid = !tr;
     }
-    c.fuzz.visible = on.has('fur') && !ghost && !c.fuzz.userData.off;
+    c.fuzz.visible = on.has('fur') && !ghost && !c.fuzz.userData.off; q.specs.show(on.has('fur') && !ghost);
     if (q === P) glow(); wake();
   }
   zoo.outside = (kind) => { if (PETS[kind].pet) show(PETS[kind], new Set(['fur'])); };
@@ -170,6 +174,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     }
   }
   function select(id) {
+    if (id && !cat()) return; // модель ещё собирается
     if (sel && cat()) { sel = null; glow(); }
     sel = id;
     if (id) { const s = cat().parts.get(id), l = s.layer; if (l !== 'face' && !on.has(l)) on.add(l); min = false; }
@@ -183,15 +188,15 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     panel.classList.toggle('min', min);
     const list = c ? LAYERS.filter(([id]) => on.has(id) && id !== 'fur').map(([id, name, col]) => `<h4>${name}</h4><div class="chips">${[...c.parts.values()].filter((s) => s.layer === id && INFO[s.id]).map((s) => `<button class="chip${s.id === sel ? ' on' : ''}" data-part="${s.id}" style="--c:${col}">${esc(INFO[s.id][0])}</button>`).join('')}</div>`).join('') : '';
     panel.innerHTML = `<div class="lab-top"><div class="lab-grab"><button class="lab-collapse" data-min aria-label="${min ? 'Развернуть панель' : 'Свернуть панель'}">${min ? '▲' : '▼'}</button></div>
-        ${isDev() ? `<h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div>` : '<button class="btn back" data-game>← Вернуться к игре</button>'}<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div></div>
-      <div class="lab-body still">
+        <div class="zoo-nav">${isDev() && !floor ? `<h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div>` : isDev() ? '' : '<button class="btn back" data-game aria-label="Вернуться к игре">← <span class="lng">Вернуться к игре</span><span class="shr">Игра</span></button>'}<div class="seg zoo-tabs" role="group" aria-label="Раздел"><button data-floor="" aria-pressed="${!floor}" class="${floor ? '' : 'on'}">Как устроен</button><button data-floor="1" aria-pressed="${floor}" class="${floor ? 'on' : ''}">Танцпол</button></div></div>${floor ? '' : `<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div>`}</div>
+      <div class="lab-body still">${floor ? dance.html() : `
         ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `${found ? '<div class="secret-found"><b>Вы раскрыли секрет!</b><span>Это Снежинка. Следы её лапок вы видели на льдинках. Она ходит, где хочет, но теперь будет ждать вас здесь.</span></div>' : ''}<h2>${P.nick}</h2><p>Нажмите на любую часть ${P.of} или выберите её в списке. ${P.big ? `Модель крупнее настоящей кошки ${P.big}, чтобы было видно мелкие органы.` : 'Размер модели — как у крупной собаки.'}</p>`}
         <div class="btn-row"><button class="btn accent" data-pet>Погладить</button>${P.S.id === 'dog' ? '<button class="btn" data-bark>Голос!</button><button class="btn" data-tsk>Понюхай!</button>' : '<button class="btn" data-meow>Позвать</button><button class="btn" data-hunt>Поиграть</button>'}<button class="btn" data-home>${P.whole}</button></div>${found ? '<button class="btn wide" data-more>Что ещё открылось?</button>' : ''}
         <h4>Слои</h4><div class="zoo-lay">${LAYERS.map(([id, t, col]) => `<label class="switch"><input type="checkbox" data-layer="${id}" ${on.has(id) ? 'checked' : ''}><i></i><span style="--c:${col}"><u></u>${t}</span></label>`).join('')}</div>
         ${list}
         <h4>Окрас</h4><div class="chips">${COATS.map((k) => `<button class="chip${k.id === P.coat ? ' on' : ''}" data-coat="${k.id}"><u style="background:${k.dot}"></u>${k.name}</button>`).join('')}</div>
         <h4>${P.name} и человек</h4><table class="zoo-tab"><thead><tr><th></th><th>${P.name}</th><th>Человек</th></tr></thead><tbody>${P.TABLE.map((r) => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
-        <h4>${P.ask}</h4><div class="zoo-ask">${P.ASK.map(([q, a], i) => `<button data-ask="${i}" aria-expanded="${ask === i}">${q}</button>${ask === i ? `<p>${a}</p>` : ''}`).join('')}</div>
+        <h4>${P.ask}</h4><div class="zoo-ask">${P.ASK.map(([q, a], i) => `<button data-ask="${i}" aria-expanded="${ask === i}">${q}</button>${ask === i ? `<p>${a}</p>` : ''}`).join('')}</div>`}
       </div>`;
     const all = (s, f) => panel.querySelectorAll(s).forEach(f), keep = (f) => { const a = panel.scrollTop; f(); panel.scrollTop = a; };
     all('[data-part]', (b) => (b.onclick = () => select(b.dataset.part)));
@@ -199,7 +204,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     all('[data-layer]', (b) => (b.onchange = () => { b.checked ? on.add(b.dataset.layer) : on.delete(b.dataset.layer); if (sel && !on.has((cat()?.parts.get(sel) || {}).layer)) sel = null; show(); keep(render); }));
     all('[data-coat]', (b) => (b.onclick = () => { P.coat = b.dataset.coat; if (cat()) cat().setCoat(P.coat); wake(); keep(render); }));
     all('[data-ask]', (b) => (b.onclick = () => { ask = ask === +b.dataset.ask ? -1 : +b.dataset.ask; keep(render); }));
-    all('[data-min]', (b) => (b.onclick = () => { min = !min; render(); }));
+    all('[data-min]', (b) => (b.onclick = () => { min = !min; render(); if (floor) dance.view(500); }));
     all('[data-unsel]', (b) => (b.onclick = () => select(null)));
     all('[data-home]', (b) => (b.onclick = () => home()));
     all('[data-pet]', (b) => (b.onclick = pet));
@@ -207,7 +212,8 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     all('[data-tsk]', (b) => (b.onclick = () => { sniffUntil = performance.now() + 1100; tsk(4, 0.15); wake(); }));
     all('[data-meow]', (b) => (b.onclick = call)); all('[data-hunt]', (b) => (b.onclick = hunt));
     all('[data-game]', (b) => (b.onclick = backToGame)); all('[data-more]', (b) => (b.onclick = openDev));
-    all('[data-kind]', (b) => (b.onclick = () => choose(b.dataset.kind)));
+    all('[data-kind]', (b) => (b.onclick = () => choose(b.dataset.kind))); all('[data-floor]', (b) => (b.onclick = () => zoo.floor(!!b.dataset.floor)));
+    if (floor) dance.bind(() => keep(render));
   }
 
   // ---------------- что умеют звери ----------------
@@ -248,6 +254,14 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     return flake.visible ? flake.position : null;
   }
 
+  // ---------------- танцпол ----------------
+  const dance = zoo.dance = initPetStage({ scene, camera, renderer, el: stage, panel, PETS, need: (k) => zoo.need(k), live: (...a) => zoo.live(...a), gaze: (...a) => zoo.gaze(...a), perf, wake, toast, calm, flyTo, light, catOpen, busy: (t) => { load.textContent = t; load.hidden = !t; }, redraw: () => { if (!floor || !zoo.active) return; if (innerWidth <= 900) min = dance.playing; const a = panel.scrollTop; render(); panel.scrollTop = min ? 0 : a; dance.dock(); } });
+  zoo.floor = (v) => { // переключить раздел: «Как устроен» или «Танцпол»
+    if (floor === v) return; floor = v; min = false; atlas.classList.toggle('floor', v); if (!zoo.active) return;
+    if (v) { outsideOnly(); path.setAttribute('d', ''); render(); dance.open(); } else { dance.close(); if (cat()) place(); else { render(); build(); } home(700); }
+  };
+  function outsideOnly() { act = null; petUntil = sniffUntil = callUntil = 0; if (flake) flake.visible = false; tip.hidden = true; canvas.style.cursor = ''; if (sel) { sel = null; glow(); } for (const q of Object.values(PETS)) { if (q.pet) show(q, new Set(['fur'])); for (const el of q.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } } }
+
   // ---------------- указатель ----------------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null, ptr = null, hoverAt = 0;
   function pick(e) {
@@ -257,11 +271,12 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   }
   canvas.addEventListener('pointerdown', (e) => { if (zoo.active) down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener('pointerup', (e) => {
+    if (zoo.active && floor && down) { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) dance.tap(e.clientX, e.clientY); down = null; return; }
     if (!zoo.active || !cat() || !down || act) { down = null; return; }
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) { const id = pick({ x: e.clientX, y: e.clientY }); if (id) select(id); }
     down = null;
   });
-  canvas.addEventListener('pointermove', (e) => { if (zoo.active && cat()) ptr = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
+  canvas.addEventListener('pointermove', (e) => { if (zoo.active && cat() && !floor) ptr = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
   canvas.addEventListener('pointerleave', () => { ptr = null; if (zoo.active) tip.hidden = true; });
 
   // ---------------- каждый кадр ----------------
@@ -287,6 +302,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   };
   const front = new THREE.Vector3();
   zoo.update = (dt, t) => {
+    if (floor) { dance.update(dt, t); return; }
     const c = cat(); if (!c) return;
     const now = performance.now(), happy = now < petUntil, dog = P.S.id === 'dog', to = act ? play(dt) : null;
     let gaze = null, nod = 0;
@@ -297,6 +313,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
       const r = canvas.getBoundingClientRect(); ndc.set((ptr.x - r.left) / r.width * 2 - 1, 1 - (ptr.y - r.top) / r.height * 2); ray.setFromCamera(ndc, camera);
       front.set(...P.S.move.o); front.z += P.z; ray.ray.at(camera.position.distanceTo(front) * 0.72, front); gaze = zoo.gaze(P, front);
     }
+    { const L = P.pet.U.uSpec.value; L.x += ((sel === 'eyes' ? 1 : 0) - L.x) * Math.min(1, dt * 7); } // изучаем глаза — очки подняты на лоб
     zoo.live(P, dt, t, { happy: happy && !(act && act.kind === 'hunt'), gaze, nod, fast: act ? (dog ? 2 : 3.2) : 0 });
     perf.pick(camera.position.length() * 0.75, '');
     if (perf.L.shadow && t - shAt > (perf.level === 'high' ? 0.05 : 0.12)) { shAt = t; renderer.shadowMap.needsUpdate = true; }
@@ -309,6 +326,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   const v = new THREE.Vector3(), CORE = new Set(['mJaw', 'mNeck', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mCalf', 'mTail', 'mLat', 'cSkull', 'cJaw', 'cNeck', 'cThor', 'cLumb', 'cTailB', 'cRibs', 'cScap', 'cHum', 'cRad', 'cPelv', 'cFem', 'cTib', 'cClaws', 'cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cSpl', 'cKid', 'cInt', 'cColon', 'cBlad', 'cTrach', 'cAorta', 'cCarot', 'cJug', 'cArtH', 'cCava', 'cCord', 'cSciat', 'cNervF', 'eyes', 'whiskers', 'nose', 'tongue']);
   const MAIN = new Set(['cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cKid', 'cInt', 'cBlad', 'cSkull', 'cRibs', 'cLumb', 'cTailB', 'cFem', 'cPelv', 'cCord', 'cSciat', 'cAorta', 'mJaw', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mTail']);
   zoo.labels = () => {
+    if (floor) { dance.labels(); return; }
     const c = cat(); if (!c) return;
     if (act) { for (const el of P.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } path.setAttribute('d', ''); return; }
     const W = stage.clientWidth, H = stage.clientHeight, small = W < 560, many = on.size > 2, items = []; let y0 = H, y1 = 0;
@@ -333,23 +351,24 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     }
     path.setAttribute('d', d);
   };
-  zoo.setLevel = (L) => { level = L; for (const q of Object.values(PETS)) if (q.pet) { q.pet.setFur(L.fur); show(q, q === P && zoo.active ? on : new Set(['fur'])); } };
+  zoo.setLevel = (L) => { level = L; for (const q of Object.values(PETS)) if (q.pet) { q.pet.setFur(L.fur); show(q, q === P && zoo.active && !floor ? on : new Set(['fur'])); } };
   let hid = [];
   zoo.enter = () => {
     if (zoo.active) return; zoo.active = true;
     hid = [body.root].filter((o) => o.visible); hid.forEach((o) => (o.visible = false));
     atlas.classList.add('zoo-mode'); box.hidden = false; tip.hidden = true;
+    if (floor) { outsideOnly(); render(); setTimeout(() => zoo.active && floor && dance.open(), 60); return; }
     if (cat()) place(); else { render(); build(); }
-    setTimeout(() => zoo.active && home(0.01), 60);
+    setTimeout(() => zoo.active && !floor && home(0.01), 60);
   };
   zoo.exit = () => {
-    if (!zoo.active) return; zoo.active = false; petUntil = sniffUntil = callUntil = 0; act = null; if (flake) flake.visible = false;
+    if (!zoo.active) return; zoo.active = false; if (floor) { dance.close(); floor = false; atlas.classList.remove('floor'); } petUntil = sniffUntil = callUntil = 0; act = null; if (flake) flake.visible = false;
     if (found) { found = false; setSnow(false); }
     hid.forEach((o) => (o.visible = true)); for (const q of Object.values(PETS)) if (q.pet) q.pet.group.visible = false;
     atlas.classList.remove('zoo-mode'); box.hidden = true; load.hidden = true; tip.hidden = true; canvas.style.cursor = '';
     renderer.shadowMap.needsUpdate = true;
   };
   zoo.choose = choose; zoo.bark = bark; zoo.select = select; zoo.layers = (l) => { on = new Set(l); sel = null; show(); render(); }; zoo.pet = pet; zoo.hunt = hunt;
-  zoo.meet = () => { meet = true; zoo.choose('cat'); on = new Set(['fur']); if (zoo.active && cat()) place(); }; // секрет раскрыт: при следующем показе кошка выйдет сама
+  zoo.meet = () => { zoo.floor(false); meet = true; zoo.choose('cat'); on = new Set(['fur']); if (zoo.active && cat()) place(); }; // секрет раскрыт: при следующем показе кошка выйдет сама
   return zoo;
 }

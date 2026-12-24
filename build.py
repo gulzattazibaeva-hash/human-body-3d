@@ -8,12 +8,16 @@
 Исходники для редактирования: src/page.html, css/style.css, js/*.js, vendor/three/*.js
 После правок запустите:  python build.py
 """
-import base64, re, pathlib
+import re, pathlib, urllib.parse
 
 ROOT = pathlib.Path(__file__).parent
 
+# Код остаётся обычным текстом, заменяются только знаки, которые портят адрес или страницу.
+# В base64 он сжимался бы при скачивании в полтора раза хуже.
 def data_url(text: str) -> str:
-    return 'data:text/javascript;charset=utf-8;base64,' + base64.b64encode(text.encode('utf-8')).decode('ascii')
+    code = re.sub(r'[%#"\\\x00-\x1f\x7f]|<(?=[/!])', lambda m: '%%%02X' % ord(m.group(0)), text)
+    assert urllib.parse.unquote(code) == text
+    return 'data:text/javascript;charset=utf-8,' + code
 
 def read(p): return (ROOT / p).read_text(encoding='utf-8')
 
@@ -32,7 +36,7 @@ imports = {
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'cat.js', 'dog.js', 'zoo.js', 'game.js']:
+for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'early.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'petpose.js', 'cat.js', 'dog.js', 'specs.js', 'petmoves.js', 'petfx.js', 'petstage.js', 'zoo.js', 'game.js']:
     imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
 
 importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
@@ -55,7 +59,7 @@ print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024,
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'sound', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'cat', 'dog', 'zoo', 'game', 'main']
+order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'sound', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'early', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'petpose', 'cat', 'dog', 'specs', 'petmoves', 'petfx', 'petstage', 'zoo', 'game', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:

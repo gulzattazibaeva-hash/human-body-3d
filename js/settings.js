@@ -35,6 +35,7 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
           <button data-go="hero"><b>12 полководцев</b><span>Наполеон, Кутузов, Македонский: органы, жизнь и фразы</span></button>
           <button data-go="disease"><b>5 новых болезней</b><span>Бронхит, гепатит А, гипотиреоз, атеросклероз, артроз</span></button>
           <button data-go="cat"><b>Кошка Снежинка</b><span>Мурлычет, ловит снежинки. Шерсть, мышцы, скелет и все органы</span></button>
+          <button data-go="floor"><b>Танцпол</b><span>Пульс и Снежинка танцуют в очках: брейк‑данс, вальс, танго…</span></button>
           <button data-go="woman"><b>Женщина</b><span>Все слои и органы, любой возраст, работы и танцы</span></button>
         </div>
         <h3>Опыты со сценой</h3>
@@ -43,7 +44,7 @@ export function initSettings({ perf, limiter, scene, studio, wake, toast, switch
         ${toggle('dDisco', 'Дискосвет', ex.disco)}
         <h3>Скорость времени</h3>${seg('speed', [[0.25, '¼'], [0.5, '½'], [1, 'Обычная'], [2, '2×']], ex.speed)}
         <div class="btn-row"><button class="btn" data-party>Показать послание ещё раз</button><button class="btn" data-off>Выключить режим</button></div>`;
-      dlg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { dlg.close(); const g = b.dataset.go; if (g === 'woman') openWoman(); else if (g === 'cat') openPet(g); else openLab(g === 'hero' ? 'h_napoleon' : g === 'dance' ? 'charleston' : 'bronchitis'); }));
+      dlg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { dlg.close(); const g = b.dataset.go; if (g === 'woman') openWoman(); else if (g === 'cat' || g === 'floor') openPet(g); else openLab(g === 'hero' ? 'h_napoleon' : g === 'dance' ? 'charleston' : 'bronchitis'); }));
       $('#dGrid').onchange = (e) => { ex.grid = e.target.checked; grid(); };
       $('#dSnow').onchange = (e) => snow(e.target.checked);
       $('#dDisco').onchange = (e) => { ex.disco = e.target.checked; if (!ex.disco) studio.key.color.set(0xfff0df); };

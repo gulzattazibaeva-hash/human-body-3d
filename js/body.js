@@ -24,6 +24,59 @@ const COL = {
 const SIDES = [-1, 1];
 const PI = Math.PI;
 
+// ---------------- материалы (их же заранее берёт early.js) ----------------
+export const clothMaterial = (color, rough = 0.85) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+export function makeMaterial(kind, color, o) {
+  let m;
+  switch (kind) {
+    case 'skin':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5 });
+      break;
+    case 'skinv': // кожа головы с раскраской по вершинам (губы, брови, ноздри)
+      m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.64, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.6 });
+      break;
+    case 'eye':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.15 });
+      break;
+    case 'hair':
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
+      break;
+    case 'muscle':
+      m = new THREE.MeshPhysicalMaterial({ color, map: fiberTexture(), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+      break;
+    case 'bone':
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
+      break;
+    case 'organ':
+      m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.25, side: o.side ?? THREE.FrontSide });
+      // мягкое свечение по краям, чтобы органы читались на тёмном фоне и отделялись друг от друга
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6));`);
+      };
+      m.customProgramCacheKey = () => 'organ-rim';
+      break;
+    case 'artery':
+    case 'vein':
+      m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.6, emissive: new THREE.Color(color).multiplyScalar(0.18) });
+      break;
+    case 'nerve':
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: new THREE.Color('#4a3600') });
+      break;
+    case 'line':
+      m = new THREE.LineBasicMaterial({ vertexColors: true });
+      break;
+    default:
+      m = new THREE.MeshStandardMaterial({ color });
+  }
+  if ('envMapIntensity' in m) m.envMapIntensity = kind === 'skin' || kind === 'skinv' || kind === 'hair' ? 0.35 : 0.45;
+  m.userData.baseOpacity = o.opacity ?? 1;
+  m.userData.kind = kind;
+  m.userData.baseEmissive = m.emissive ? m.emissive.clone() : null;
+  m.userData.baseColor = m.color ? m.color.clone() : null;
+  return m;
+}
+
 export function buildBody() {
   const root = new THREE.Group();
   root.name = 'body';
@@ -42,57 +95,6 @@ export function buildBody() {
       structures.set(id, s);
     }
     return s;
-  }
-
-  function makeMaterial(kind, color, o) {
-    let m;
-    switch (kind) {
-      case 'skin':
-        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.56, metalness: 0, sheen: 0.45, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.5 });
-        break;
-      case 'skinv': // кожа головы с раскраской по вершинам (губы, брови, ноздри)
-        m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.64, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.6 });
-        break;
-      case 'eye':
-        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.15 });
-        break;
-      case 'hair':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
-        break;
-      case 'muscle':
-        m = new THREE.MeshPhysicalMaterial({ color, map: fiberTexture(), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
-        break;
-      case 'bone':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
-        break;
-      case 'organ':
-        m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.25, side: o.side ?? THREE.FrontSide });
-        // мягкое свечение по краям, чтобы органы читались на тёмном фоне и отделялись друг от друга
-        m.onBeforeCompile = (sh) => {
-          sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6));`);
-        };
-        m.customProgramCacheKey = () => 'organ-rim';
-        break;
-      case 'artery':
-      case 'vein':
-        m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.6, emissive: new THREE.Color(color).multiplyScalar(0.18) });
-        break;
-      case 'nerve':
-        m = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: new THREE.Color('#4a3600') });
-        break;
-      case 'line':
-        m = new THREE.LineBasicMaterial({ vertexColors: true });
-        break;
-      default:
-        m = new THREE.MeshStandardMaterial({ color });
-    }
-    if ('envMapIntensity' in m) m.envMapIntensity = kind === 'skin' || kind === 'skinv' || kind === 'hair' ? 0.35 : 0.45;
-    m.userData.baseOpacity = o.opacity ?? 1;
-    m.userData.kind = kind;
-    m.userData.baseEmissive = m.emissive ? m.emissive.clone() : null;
-    m.userData.baseColor = m.color ? m.color.clone() : null;
-    return m;
   }
 
   function add(id, geo, kind, color, o = {}) {
@@ -874,11 +876,7 @@ totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.75 * pow(1.0 - abs(dot(norm
   const clothes = new THREE.Group();
   clothes.name = 'clothes';
   const clothMats = [];
-  function cloth(color, rough = 0.85) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 });
-    clothMats.push(m);
-    return m;
-  }
+  const cloth = (color, rough) => { const m = clothMaterial(color, rough); clothMats.push(m); return m; };
   {
     const shirt = cloth('#3f6e8c'), shorts = cloth('#2f3540'), shoe = cloth('#e9e9ea', 0.62), sole = cloth('#f3f1ec', 0.7), lace = cloth('#c9ccd2', 0.9), sock = cloth('#d9dbdf', 0.95);
     shirt.vertexColors = shorts.vertexColors = true;

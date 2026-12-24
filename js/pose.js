@@ -87,7 +87,8 @@ export function initPose(root) {
     const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position).applyMatrix4(o.matrixWorld);
     const hi = Math.max(Math.abs(b.min.x), Math.abs(b.max.x)), lo = b.min.x * b.max.x < 0 ? 0 : Math.min(Math.abs(b.min.x), Math.abs(b.max.x));
     const v = hi < 0.2 ? (b.min.y > 0.7 ? 3 : 2) : lo > 0.08 && (lo + hi) / 2 > 0.16 ? 1 : 0;
-    if (v) g.setAttribute('aLimb', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(v), 1));
+    // именно числа с плавающей точкой: с байтами видеокарта пересобирает шейдер прямо на первом кадре
+    if (v) g.setAttribute('aLimb', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1));
   }
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
