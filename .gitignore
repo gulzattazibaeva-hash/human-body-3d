@@ -2,6 +2,8 @@
 /*
 !/.gitignore
 !/README.md
+!/README.ru.md
+!/docs/
 !/index.html
 !/build.py
 !/build_exe.py
