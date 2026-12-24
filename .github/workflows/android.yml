@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
+          cp -r en android/app/src/main/assets/en
 
       - name: Собрать APK
         run: gradle -p android assembleDebug --no-daemon --stacktrace

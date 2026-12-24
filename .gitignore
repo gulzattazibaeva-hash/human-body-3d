@@ -6,6 +6,9 @@
 !/README.ru.md
 !/docs/
 !/index.html
+!/en/
+!/lang/
+!/lang.py
 !/build.py
 !/build_exe.py
 !/start.bat

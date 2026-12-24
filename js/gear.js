@@ -82,11 +82,11 @@ export function initGear({ scene, structures, body, state, hatY }) {
   // ---------------- форма ----------------
   function buildUniform() {
     const mat = fabric(u);
+    const SEWN = { ['Туловище и шея']: 0, ['Плечо']: 1, ['Рука']: 1, ['Нога']: 2, ['Кисть']: 3, ['Ногти']: 3 }; // к чему шить костюм: названия из sculpt.js
     const meshes = [];
     for (const src of structures.get('skin').meshes) {
-      const p = src.userData.part || '';
-      const part = /Ногт/.test(p) ? 3 : /Туловище/.test(p) ? 0 : /Плеч|Рук|рук/.test(p) && !/Кист|кист|Палец/.test(p) ? 1 : /Ног|ног/.test(p) ? 2 : /Кист|кист|альц|алец|адон/.test(p) ? 3 : -1;
-      if (part < 0) continue;
+      const part = SEWN[src.userData.part];
+      if (part === undefined) continue;
       src.updateWorldMatrix(true, false);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', src.geometry.attributes.position.clone());

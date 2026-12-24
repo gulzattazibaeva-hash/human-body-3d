@@ -37,7 +37,7 @@ def ico(sizes=(16, 32, 48, 256)):
 (ROOT / 'src' / 'icon.ico').write_bytes(ico())
 subprocess.run([CSC, '/nologo', '/target:winexe', '/optimize+', '/codepage:65001',
                 '/win32icon:' + str(ROOT / 'src' / 'icon.ico'),
-                '/resource:' + str(ROOT / 'index.html') + ',index.html',
+                *(f'/resource:{ROOT / name},{name}' for name in ('index.html', 'en/index.html', 'en/here.js')),
                 '/out:' + str(ROOT / 'HumanBody3D.exe'),
                 str(ROOT / 'src' / 'launcher.cs')], check=True)
 print('HumanBody3D.exe собран:', round((ROOT / 'HumanBody3D.exe').stat().st_size / 1024 / 1024, 2), 'МБ')

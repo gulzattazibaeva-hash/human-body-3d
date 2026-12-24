@@ -174,6 +174,17 @@ function start() {
 controls.enabled = false;
 $('#introStart').onclick = start;
 
+// ---------------- другой язык: соседняя страница; если этот файл скачан один, без неё — сайт в интернете ----------------
+document.querySelectorAll('.to-lang').forEach((a) => (a.onclick = (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const go = (url) => location.assign(url + (introOn() ? '' : '#go')); // заставку второй раз не показываем
+  if (location.protocol !== 'file:' || !a.dataset.web) { go(a.href); return; }
+  const probe = document.createElement('script'); // открыто двойным щелчком: проверяем, лежит ли рядом папка en
+  probe.onload = () => go(a.href); probe.onerror = () => go(a.dataset.web);
+  probe.src = 'en/here.js'; document.head.append(probe);
+}));
+
 // ---------------- «С чего начать?»: открывается один раз сама, потом по кнопке «?» ----------------
 const WAYS = [['game', 'Поиграть', 'Пёс Пульс чует след, а вы ищете орган по загадке', 'main'], ['atlas', 'Рассмотреть тело', 'Кости, мышцы, органы и возраст от 1 до 100 лет'], ['lab', 'Зайти в лабораторию', 'Травмы, болезни, тренировки, профессии и танцы'], ['quiz', 'Пройти викторину', '12 вопросов с объяснениями']];
 function hello() {
@@ -645,7 +656,10 @@ function loop(now = performance.now()) {
   perf.adapt(raw, lastDraw); lastDraw = 1; // до отрисовки: смена размера стирает кадр
   renderer.render(scene, camera);
   updateLabels();
-  if (!opened) { opened = true; setTimeout(restOfTextures, 600); $('#loading').classList.add('done'); if (introOn()) $('#introStart').focus({ preventScroll: true }); }
+  if (!opened) {
+    opened = true; setTimeout(restOfTextures, 600); $('#loading').classList.add('done');
+    if (location.hash === '#go') { history.replaceState(null, '', location.pathname + location.search); start(); } else if (introOn()) $('#introStart').focus({ preventScroll: true });
+  }
 }
 
 // тени пересчитываются только когда что-то сдвинулось: на слабых видеокартах это заметно быстрее

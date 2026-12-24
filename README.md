@@ -4,16 +4,16 @@
 Peel back the layers, play detective with a dog named Pulse, then watch him breakdance.</p>
 
 <p align="center">
-  <a href="https://gulzattazibaeva-hash.github.io/human-body-3d/"><b>▶ Open the live site</b></a> ·
+  <a href="https://gulzattazibaeva-hash.github.io/human-body-3d/en/"><b>▶ Open the live site</b></a> ·
   <a href="https://github.com/gulzattazibaeva-hash/human-body-3d/releases">Windows and Android apps</a> ·
   <a href="README.ru.md">Описание на русском</a>
 </p>
 
 <p align="center">
-  <a href="https://gulzattazibaeva-hash.github.io/human-body-3d/"><img src="docs/demo.gif" width="720" alt="The model shows muscles, bones, organs and vessels, ages from 1 to 100, and then a dog in sunglasses breakdances"></a>
+  <a href="https://gulzattazibaeva-hash.github.io/human-body-3d/en/"><img src="docs/demo.gif" width="720" alt="The model shows muscles, bones, organs and vessels, ages from 1 to 100, and then a dog in sunglasses breakdances"></a>
 </p>
 
-> The interface is in Russian. The 3D part needs no translation.
+> The site works in English and Russian. The **RU / EN** button at the top switches the language.
 
 ## What you can do
 
@@ -37,15 +37,15 @@ There is also an X-ray lens, a quiz, a photo button and a hidden secret. The sec
 ## How it is made
 
 - **Everything is generated in code.** There are no 3D model files, image textures or audio files. The body, the fur, the music and the dance moves are all JavaScript.
-- **One file.** The whole site builds into a single `index.html` of about 2.9 MB. Download it, double-click it, and it runs without a server.
+- **One file.** The whole site builds into a single `index.html` of about 2.9 MB for each language. Download it, double-click it, and it runs without a server.
 - **No framework.** Plain JavaScript modules and [Three.js](https://threejs.org) 0.160.
 - **Tuned for weak devices.** The site picks a graphics level by itself, and it stops redrawing when nothing moves.
 
 ## Run and build
 
-Open `index.html` in a browser. That is all you need to run it.
+Open `en/index.html` (English) or `index.html` (Russian) in a browser. That is all you need to run it.
 
-To change something, edit the files in `js/`, `css/` or `src/page.html`, then build again:
+To change something, edit the files in `js/`, `css/` or `src/page.html`, then build again. The sources are in Russian; the English texts are in `lang/en.tsv`.
 
 ```
 python build.py

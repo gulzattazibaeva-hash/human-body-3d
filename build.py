@@ -5,10 +5,13 @@
 соседние JS-модули. Поэтому весь код (Three.js, наши модули, стили) встраивается
 прямо в index.html: модули передаются через importmap в виде data:-адресов.
 
+Английская страница en/index.html собирается так же, фразы берутся из lang/en.tsv (см. lang.py).
+
 Исходники для редактирования: src/page.html, css/style.css, js/*.js, vendor/three/*.js
 После правок запустите:  python build.py
 """
 import re, pathlib, urllib.parse
+import lang
 
 ROOT = pathlib.Path(__file__).parent
 
@@ -36,21 +39,28 @@ imports = {
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-for name in ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'early.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'petpose.js', 'cat.js', 'dog.js', 'specs.js', 'petmoves.js', 'petfx.js', 'petstage.js', 'zoo.js', 'game.js']:
-    imports['hb/' + name] = data_url(local_imports(read('js/' + name)))
+MODULES = ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'early.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'petpose.js', 'cat.js', 'dog.js', 'specs.js', 'petmoves.js', 'petfx.js', 'petstage.js', 'zoo.js', 'game.js']
 
-importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
-main = local_imports(read('js/main.js')).replace('</script', '<\\/script')
+def build(out, js=lambda code, name: code, html=lambda page: page, style=lambda css: css):
+    """Собирает страницу в файл out; js, html и style — перевод (для русской страницы их нет)."""
+    for name in MODULES:
+        imports['hb/' + name] = data_url(local_imports(js(read('js/' + name), name)))
+    importmap = '{\n  "imports": {\n' + ',\n'.join(f'    "{k}": "{v}"' for k, v in imports.items()) + '\n  }\n}'
+    main = local_imports(js(read('js/main.js'), 'main.js')).replace('</script', '<\\/script')
+    page = html(read('src/page.html'))
+    page = re.sub(r'<link rel="stylesheet" href="css/style.css" />', lambda m: f'<style>\n{style(css)}\n</style>', page)
+    page = re.sub(r'<script type="importmap">.*?</script>', lambda m: f'<script type="importmap">\n{importmap}\n</script>', page, flags=re.S)
+    page = page.replace('<script type="module" src="js/main.js"></script>', f'<script type="module">\n{main}\n</script>')
+    assert 'src="js/main.js"' not in page and 'css/style.css' not in page, 'шаблон не распознан'
+    (ROOT / out).parent.mkdir(exist_ok=True)
+    (ROOT / out).write_text(page, encoding='utf-8', newline='\n')
+    print(out, 'собран:', round(len(page.encode('utf-8')) / 1024 / 1024, 2), 'МБ')
+
 css = read('css/style.css')
-
-page = read('src/page.html')
-page = re.sub(r'<link rel="stylesheet" href="css/style.css" />', lambda m: f'<style>\n{css}\n</style>', page)
-page = re.sub(r'<script type="importmap">.*?</script>', lambda m: f'<script type="importmap">\n{importmap}\n</script>', page, flags=re.S)
-page = page.replace('<script type="module" src="js/main.js"></script>', f'<script type="module">\n{main}\n</script>')
-assert 'src="js/main.js"' not in page and 'css/style.css' not in page, 'шаблон не распознан'
-
-(ROOT / 'index.html').write_text(page, encoding='utf-8', newline='\n')
-print('index.html собран:', round(len(page.encode('utf-8')) / 1024 / 1024, 2), 'МБ')
+build('index.html')
+build('en/index.html', *lang.english())
+# по этому файлу страница, открытая двойным щелчком, узнаёт, что английская версия лежит рядом
+(ROOT / 'en/here.js').write_text('// см. «другой язык» в js/main.js\n', encoding='utf-8', newline='\n')
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +99,7 @@ art_map = '{ "imports": { "three": "' + CDN + 'build/three.module.js", "three/ad
 src = read('src/page.html')
 body_html = re.search(r'<body>(.*)</body>', src, flags=re.S).group(1)
 body_html = body_html.replace('<script type="module" src="js/main.js"></script>', '')
+body_html = re.sub(r'\n *<a class="to-lang".*?</a>', '', body_html)  # здесь страница одна, переключать не на что
 fonts = re.search(r'<link href="https://fonts.googleapis.com[^>]*>', src).group(0)
 artifact = f'''<!DOCTYPE html>
 <html lang="ru">
