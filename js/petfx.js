@@ -52,13 +52,21 @@ function makeParticles(scene) {
   };
 }
 
+// Свечение поверх прозрачного холста: обычное сложение цветов делает холст непрозрачным, и
+// погасший след чернеет на фоне. Здесь непрозрачность равна яркости: погасло — значит, исчезло.
+const glow = (o) => {
+  const m = new THREE.MeshBasicMaterial({ ...o, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb = clamp(gl_FragColor.rgb * gl_FragColor.a, 0.0, 1.0); gl_FragColor.a = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));'); };
+  return m;
+};
+
 // ---------------- лента: след точки в воздухе ----------------
 const LEN = 30;
 function makeRibbons(scene, n) {
   const g = new THREE.BufferGeometry(), V = n * LEN * 2, p = new THREE.BufferAttribute(new Float32Array(V * 3), 3), c = new THREE.BufferAttribute(new Float32Array(V * 3), 3), I = [];
   for (const q of [p, c]) q.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', p); g.setAttribute('color', c);
   for (let r = 0; r < n; r++) for (let i = 0; i < LEN - 1; i++) { const a = (r * LEN + i) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(I);
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const m = glow({ vertexColors: true, side: THREE.DoubleSide });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = 32; o.visible = false; o.userData.perf = true; scene.add(o);
   const L = Array.from({ length: n }, () => ({ pts: [], w: 0, fade: 1, col: null })), d = new THREE.Vector3(), e = new THREE.Vector3(), t = new THREE.Vector3(), col = new THREE.Color();
   return {
@@ -84,7 +92,7 @@ function makeRibbons(scene, n) {
 const PRINTS = 56;
 function makePrints(scene) {
   const map = canvas(64, 64, (x) => { x.fillStyle = '#fff'; for (const [a, b, r, s, t] of [[32, 42, 15, 12, 0], [13, 28, 6, 8, -0.4], [25, 15, 6.5, 9, -0.1], [39, 15, 6.5, 9, 0.1], [51, 28, 6, 8, 0.4]]) { x.beginPath(); x.ellipse(a, b, r, s, t, 0, TAU); x.fill(); } });
-  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI), m = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI), m = glow({ map });
   const o = new THREE.InstancedMesh(g, m, PRINTS); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = 1; o.visible = false; o.userData.perf = true; scene.add(o);
   const L = Array.from({ length: PRINTS }, () => ({ l: 0, c: new THREE.Color() })), M = new THREE.Matrix4(), c = new THREE.Color(); let at = 0;
   for (let i = 0; i < PRINTS; i++) { o.setMatrixAt(i, M.makeScale(0, 0, 0)); o.setColorAt(i, c.set(0)); }
@@ -106,7 +114,7 @@ const DISC = {
   grid(x) { x.lineWidth = 3; x.globalAlpha = 0.7; for (let i = 0; i <= 12; i++) { x.beginPath(); x.moveTo(i * 42.7, 0); x.lineTo(i * 42.7, 512); x.moveTo(0, i * 42.7); x.lineTo(512, i * 42.7); x.stroke(); } },
 };
 function makeDisc(scene) {
-  const tex = {}, m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 }), o = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9).rotateX(-Math.PI / 2), m);
+  const tex = {}, m = glow({ opacity: 0 }), o = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9).rotateX(-Math.PI / 2), m);
   o.position.y = 0.0012; o.renderOrder = -1; o.raycast = () => {}; o.visible = false; o.userData.perf = true; scene.add(o); let k = 0, want = 0, spin = 0;
   const make = (kind) => (tex[kind] ||= canvas(512, 512, (x) => { x.fillStyle = x.strokeStyle = '#fff'; DISC[kind](x); x.globalAlpha = 1; const g = x.createRadialGradient(256, 256, 0, 256, 256, 256); x.globalCompositeOperation = 'destination-in'; g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); x.globalCompositeOperation = 'lighter'; const h = x.createRadialGradient(256, 256, 0, 256, 256, 240); h.addColorStop(0, 'rgba(255,255,255,.34)'); h.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = h; x.fillRect(0, 0, 512, 512); }));
   return {

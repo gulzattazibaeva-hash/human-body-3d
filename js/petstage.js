@@ -25,6 +25,8 @@ const SAY = { // короткие реплики
   tap: { dog: ['Гав!', 'Приятно!', 'Почеши ещё!'], cat: ['Мур…', 'Мяу?', 'Можно за ушком'] },
 };
 
+const HEAD = { dog: [[0, 0.93, 0.52], [0, 0.8, 0.77], [0.075, 0.83, 0.54], [-0.075, 0.83, 0.54], [0, 0.74, 0.6]], cat: [[0.055, 0.8, 0.37], [-0.055, 0.8, 0.37], [0, 0.66, 0.51], [0, 0.6, 0.42]] }; // границы головы, чтобы реплика её не закрывала
+
 export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, live, gaze, perf, wake, toast, calm, flyTo, light, catOpen, redraw, busy }) {
   const st = { on: false, who: 'dog' }, D = {}; let run = null, last = null, own = 'dog', fx = null, music = null, ticket = 0, doneAt = 0, talkAt = 0;
   for (const kind of ['dog', 'cat']) D[kind] = { kind, q: PETS[kind], P: blankPose(), T: blankPose(), A: { R: PETS[kind].S.rig, dog: kind === 'dog', m: 1, side: 1 }, x: 0, k: 1, up: [], sayTo: 0, happy: 0, wink: 0, blink: 2 };
@@ -90,7 +92,7 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
     if (two()) { const w = pickOne(['dog', 'cat']); say(D[w], run.end === 'five' ? pickOne(SAY.tie) : pickOne(SAY.end[w]), 2100); } else say(cast()[0], pickOne(SAY.end[cast()[0].kind]), 2600);
     drawDock();
   }
-  const say = (d, text, ms = 1800) => { if (!text) return; d.el.textContent = text; d.el.w = 0; d.el.hidden = false; d.sayTo = performance.now() + ms; };
+  const say = (d, text, ms = 1800) => { if (!text) return; d.el.textContent = text; d.el.w = 0; d.el.at = -1; d.el.hidden = false; d.sayTo = performance.now() + ms; };
   const voice = { bark: () => bark(1), meow: () => meow(0.95 + R() * 0.15), sneeze: () => sneeze() };
 
   // ---------------- смешные реакции ----------------
@@ -189,15 +191,28 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
     fx.disc.update(dt, p); fx.parts.update(dt, renderer.domElement.height); fx.ribbons.update(dt, camera); fx.prints.update(dt);
     perf.pick(camera.position.length() * 0.75, ''); if (perf.L.shadow && t - shAt > (perf.level === 'high' ? 0.03 : 0.07)) { shAt = t; renderer.shadowMap.needsUpdate = true; }
   };
+  const tools = el.querySelector('.stage-tools'), onScreen = (d, p, W, H) => { world(d, p).project(camera); return [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H]; };
+  // место для реплики: над головой, а если там занято — сбоку. dir: -1 — собеседник справа, 1 — слева
+  function sayPlace(d, w, h, dir, taken, W) {
+    const [l, t, r, b] = d.box, cx = (l + r) / 2, up = t - h - 8, side = [[r + 8, t], [l - w - 8, t], [r + 8, (t + b - h) / 2], [l - w - 8, (t + b - h) / 2]], more = [[cx - w * 0.8, up], [cx - w * 0.2, up], [cx - w, up], [cx, up]];
+    const spots = [[cx - w * (0.5 - dir * 0.3), up], [cx - w / 2, up], ...more, ...side]; let best = null, bc = 1e9;
+    spots.forEach(([x, y], i) => {
+      x = Math.max(8, Math.min(W - w - 8, x)); y = Math.max(10, y); let c = i * 0.08 - (d.el.at === i ? 0.5 : 0); // уже выбранное место удерживаем, чтобы реплика не прыгала
+      for (const q of taken) c += q[4] * Math.max(0, Math.min(x + w, q[2]) - Math.max(x, q[0])) * Math.max(0, Math.min(y + h, q[3]) - Math.max(y, q[1])) / (h * h);
+      if (c < bc) { bc = c; best = [x, y, i]; }
+    });
+    d.el.at = best[2]; return best;
+  }
   st.labels = () => { // реплики над головами и полоска времени
-    const W = el.clientWidth, H = el.clientHeight, now = performance.now(), boxes = [], C = cast(), HX = (d) => { world(d, d.kind === 'dog' ? [0, 0.93, 0.52] : [0, 0.8, 0.42]).project(camera); return (v.x * 0.5 + 0.5) * W; };
-    for (const d of C) {
-      if (d.el.hidden) continue; if (now > d.sayTo || !d.q.pet) { d.el.hidden = true; continue; }
-      const w = d.el.w ||= d.el.offsetWidth, h = 32, o = C.length > 1 ? HX(C[C[0] === d ? 1 : 0]) : 0, hx = HX(d), hy = (0.5 - v.y * 0.5) * H, left = !!o && hx < o, top = W < 620 ? 58 : 12, end = (y) => (y < 56 && W >= 620 ? W - 224 : W); // сверху справа — кнопки
-      let x = hx - w * (o ? (left ? 0.8 : 0.2) : 0.5), y = hy - h - 14; // вдвоём реплики расходятся в стороны
-      if (y < top) { y = Math.max(top, hy - 6); x = (left && hx > w + 60) || hx + 52 + w > end(y) ? hx - 52 - w : hx + 52; } x = Math.max(8, Math.min(end(y) - w - 8, x)); // над головой нет места — реплика сбоку
-      for (const b of boxes) if (Math.abs(x - b.x) < (w + b.w) / 2 + 30 && Math.abs(y - b.y) < h + 4) y = b.y > 100 ? b.y - h - 6 : b.y + h + 6;
-      boxes.push({ x, y, w }); d.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    const W = el.clientWidth, H = el.clientHeight, now = performance.now(), C = cast(), taken = []; // taken — что нельзя закрывать: [слева, сверху, справа, снизу, важность]
+    for (const d of C) if (!d.el.hidden && (now > d.sayTo || !d.q.pet)) d.el.hidden = true;
+    if (C.some((d) => !d.el.hidden)) {
+      for (const d of C) if (d.q.pet) {
+        d.box = [1e4, 1e4, -1e4, -1e4]; for (const p of HEAD[d.kind]) { const [x, y] = onScreen(d, p, W, H); d.box = [Math.min(d.box[0], x - 6), Math.min(d.box[1], y - 6), Math.max(d.box[2], x + 6), Math.max(d.box[3], y + 6)]; }
+        taken.push([...d.box, 10]); const paw = d.q.S.rig.J[0][3]; for (const m of [1, -1]) { const [x, y] = onScreen(d, [paw[0] * m, paw[1], paw[2]], W, H); taken.push([x - 16, y - 16, x + 16, y + 16, 1.5]); }
+      }
+      taken.push([tools.offsetLeft - 6, 0, W, tools.offsetTop + tools.offsetHeight + 4, 6]);
+      for (const d of C) if (!d.el.hidden) { const w = d.el.w ||= d.el.offsetWidth, o = C.length > 1 ? C[C[0] === d ? 1 : 0].box : null, [x, y] = sayPlace(d, w, 32, o ? Math.sign(d.box[0] + d.box[2] - o[0] - o[2]) : 0, taken, W); taken.push([x - 6, y - 4, x + w + 6, y + 36, 8]); d.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
     }
     const u = run && dock.querySelector('u'); if (u) u.style.transform = `scaleX(${Math.min(1, run.phase === 'dance' ? run.beat / run.len : 1).toFixed(3)})`;
   };
