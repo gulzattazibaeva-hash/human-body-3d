@@ -20,7 +20,7 @@ export const COLORS = [
   { id: 'ice', name: 'Ледяные', dot: '#8fd8ff', f: '#e8f6ff', l: ['#1b6fb0', '#8fdcff'], metal: 0.2 },
   { id: 'rainbow', name: 'Радужные', dot: 'linear-gradient(90deg,#ff4d6d,#ffd166,#4ade80,#4fc3f7,#c084fc)', f: 'rainbow', l: ['#3b1466', '#e0567a'] },
 ];
-export const DEFAULT = { dog: { shape: 'classic', color: 'dark' }, cat: { shape: 'heart', color: 'pink' } };
+export const DEFAULT = { dog: { shape: 'classic', color: 'dark' }, cat: { shape: 'heart', color: 'pink' }, tommy: { shape: 'none', color: 'dark' } };
 
 // ---------------- контуры стёкол: точки вокруг середины, u — наружу ----------------
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU));

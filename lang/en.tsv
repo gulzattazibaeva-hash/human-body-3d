@@ -1401,7 +1401,7 @@ N. vagus (X пара)	N. vagus (cranial nerve X)
 Что значит медленно моргать?	What does a slow blink mean?
 Так кошка показывает, что доверяет вам. Моргните медленно в ответ.	It is how a cat shows that it trusts you. Blink slowly back.
 Чем нельзя кормить кошку?	What should you never feed a cat?
-Шоколадом, луком, чесноком, виноградом и человеческими лекарствами. Если кошка это съела, позвоните ветеринару.	Chocolate, onions, garlic, grapes and human medicines. If a cat has eaten any of these, call a vet.
+Кошкам нельзя шоколад, лук, чеснок, виноград и человеческие лекарства. Если кошка это съела, позвоните ветеринару.	Cats must not have chocolate, onions, garlic, grapes or human medicines. If a cat has eaten any of these, call a vet.
 Когда нужен ветеринар?	When do you need a vet?
 Если кошка не ест больше суток, тяжело дышит, не может сходить в туалет или прячется и не встаёт.	If a cat has not eaten for more than a day, is breathing hard, cannot go to the toilet, or hides and does not get up.
 Кошка	Cat
@@ -1566,7 +1566,7 @@ N. vagus (X пара)	N. vagus (cranial nerve X)
 Почему собака наклоняет голову?	Why does a dog tilt its head?
 Скорее всего, так ей легче понять, откуда звук, и лучше видно ваше лицо.	Most likely it helps the dog work out where a sound comes from and see your face better.
 Чем нельзя кормить собаку?	What should you never feed a dog?
-Шоколадом, виноградом, изюмом, луком, чесноком и сладостями с ксилитом. Если собака это съела, сразу звоните ветеринару.	Chocolate, grapes, raisins, onions, garlic and sweets with xylitol. If a dog has eaten any of these, call a vet at once.
+Собакам нельзя шоколад, виноград, изюм, лук, чеснок и сладости с ксилитом. Если собака это съела, сразу звоните ветеринару.	Dogs must not have chocolate, grapes, raisins, onions, garlic or sweets with xylitol. If a dog has eaten any of these, call a vet at once.
 Как знакомиться с чужой собакой?	How do you meet a dog you do not know?
 Сначала спросите хозяина. Потом дайте ей самой подойти и понюхать вас. Не обнимайте и не трогайте, когда она ест или спит.	Ask the owner first. Then let the dog come and sniff you. Do not hug or touch it while it is eating or sleeping.
 Если собака тяжело дышит, не встаёт, не ест больше суток, живот раздулся и стал твёрдым или она съела что-то опасное.	If a dog is breathing hard, does not get up, has not eaten for more than a day, has a swollen hard belly, or has eaten something dangerous.
@@ -4759,7 +4759,7 @@ petmind.js|из	of
 Сейчас промяукаю!	I will meow it out!
 Столько пролаять я не успею.	That is too many barks for me.
 ! О чём поговорим?	! What shall we talk about?
-Про кошек я знаю мало. Спросите меня про собак или про человека.	I know little about cats. Ask me about dogs or humans.
+Про кошек лучше спросите Томми. А меня — про собак или про человека.	For cats, better ask Tommy. Ask me about dogs or about people.
 Этого я не знаю, честно. Я разбираюсь в теле человека и собаки.	Honestly, I do not know that. I know about the human body and the dog body.
 Наклоняю голову… Не понял. Спросите проще, например: «Зачем нужна печень?»	Tilting my head… I did not understand. Try something simpler, like: “What does the liver do?”
 Не знаю. И не стану делать вид, что знаю. Спросите про тело.	I do not know. And I will not pretend that I do. Ask me about the body.
@@ -4798,7 +4798,7 @@ petmind.js|из	of
 Тело	Body
 Поговорить	Talk
 Чат	Chat
-ест едят кушает кормить еда шоколад шоколада виноград лук съела съел	eat ate eats feed food foods chocolate grapes grape onion onions raisins
+нельзя опасно ядовито ест едят кушает кормить еда шоколад шоколада виноград лук съела съел	dangerous poisonous eat ate eats feed food foods chocolate grapes grape onion onions raisins
 Собаке подходит собачий корм. А шоколад, виноград, изюм, лук, чеснок и ксилит для неё ядовиты. Если она съела такое, сразу звоните ветеринару.	Dog food suits a dog best. Chocolate, grapes, raisins, onions, garlic and xylitol are poison for dogs. If a dog ate any of these, call a vet right away.
 Кошке нужен корм с мясом. А шоколад, лук, чеснок и виноград для неё опасны, и лилии тоже. Если она съела такое, сразу звоните ветеринару.	A cat needs food made with meat. Chocolate, onions, garlic and grapes are dangerous for cats, and so are lilies. If a cat ate any of these, call a vet right away.
 не ест, не кушает, не пьет, ничего не ест	not eating, doesnt eat, does not eat, wont eat, will not eat, isnt eating, not drinking, stopped eating
@@ -4807,3 +4807,83 @@ petmind.js|тошнит	vomits
 пожалуйста ка	please the a an
 Столько промяукать мне лень.	That is too many meows. I am too lazy.
 Снежинка — моя подруга. Мы вместе танцуем вальс, и она уверена, что ведёт она.	Snowflake is my friend. We waltz together, and she is sure that she leads.
+Как на фото	As in the photo
+Томми идёт к вам…	Tommy is on his way…
+Кот Томми	Tommy the cat
+Домашний полосатый кот. Рассмотрите его, погладьте и поговорите	A striped house cat. Look him over, stroke him and have a chat
+Сижу! Хвост вокруг лап.	Sitting! Tail around my paws.
+Мяу, сел. А корм будет?	Meow, I sat down. Will there be food?
+Лежу. Это я умею лучше всех.	Lying down. This is what I do best.
+Держите лапу! Полосатую.	Here is my paw! A striped one.
+Вот лапа. Когти спрятал.	Here is my paw. Claws tucked away.
+Кручусь! Полосы не укачало?	Spinning! Are my stripes dizzy yet?
+Оп! С места и высоко.	Hop! From a standstill and high.
+Столбиком! Так миску лучше видно.	Standing tall! I can see my bowl better.
+Мур… Разбудите к ужину.	Purr… Wake me for dinner.
+Я не спал. Я сторожил миску.	I was not asleep. I was guarding my bowl.
+Тянусь от ушей до кончика хвоста.	Stretching from my ears to the tip of my tail.
+Мяу! Это значит «привет» или «где еда».	Meow! That means “hello” or “where is the food”.
+Мур! За ушком и под подбородком, пожалуйста.	Purr! Behind the ear and under the chin, please.
+Хрум‑хрум! То, что рассыпал вокруг миски, — это запас.	Crunch, crunch! What I spilled around the bowl is my stock.
+Нюхаю… Кажется, пахнет кормом.	Sniffing… I think I smell cat food.
+Охота! Где она?	The hunt is on! Where is it?
+Полосы на месте. Любуйтесь.	My stripes are in place. Enjoy the view.
+Танцпол? Уже бегу, хвост трубой!	The dance floor? Coming, tail up!
+Пока! Я у двери, провожаю.	Bye! I am at the door to see you off.
+Мур! Обращайтесь.	Purr! Any time.
+Я Томми, домашний полосатый кот. Люблю корм, хвост держу трубой. Про тело тоже кое‑что знаю.	I am Tommy, a striped house cat. I love my food and carry my tail high. I know a thing or two about the body too.
+Настоящий Томми живёт дома, а я его 3D‑копия, программа. Ищу ответ в сведениях этого сайта, помню наш разговор и сам решаю, чем заняться. Большой нейросети во мне нет, поэтому знаю я не всё.	The real Tommy lives at home, and I am his 3D copy, a program. I look for answers in the facts of this site, remember our chat and decide for myself what to do. There is no large neural network inside me, so I do not know everything.
+Эта 3D‑копия появилась в декабре 2026 года. А сколько лет настоящему Томми, спросите хозяина.	This 3D copy appeared in December 2026. As for the age of the real Tommy, ask his owner.
+Мур! Тогда почешите за ушком.	Purr! Then scratch me behind the ear.
+И вы мне нравитесь. Почти как корм.	I like you too. Almost as much as my food.
+Обиделся. Уйду к миске. Ладно, уже вернулся.	I am offended. I am off to my bowl. All right, I am back.
+Посижу рядом и помурчу. Подышите медленно вместе со мной. И расскажите близкому человеку, что тревожит: так легче.	I will sit with you and purr. Breathe slowly along with me. And tell someone close to you what worries you: it helps.
+Кто‑то оставляет тут маленькие следы. Это не я: у меня лапы больше.	Someone leaves little tracks around here. It is not me: my paws are bigger.
+Пульс — пёс этой лаборатории. Шумный, но мою миску не трогает.	Pulse is the dog of this lab. Noisy, but he leaves my bowl alone.
+кто томми, где томми, где кот, ты знаешь томми, ты дружишь с томми	who is tommy, where is tommy, where is the cat, do you know tommy, are you friends with tommy
+Томми — полосатый домашний кот. Он тоже живёт на этом сайте. Спит много, ест ещё больше.	Tommy is a striped house cat. He lives on this site too. He sleeps a lot and eats even more.
+Томми? Полосатый. Воспитанный. Мисками мы не делимся.	Tommy? Striped. Well‑mannered. We do not share bowls.
+Томми — это я! Полосатый, с чёрным кончиком хвоста.	Tommy is me! Striped, with a black tip on my tail.
+Сухой корм! Хрустит. А шоколад, лук и виноград кошкам нельзя: это яд.	Dry food! It crunches. But chocolate, onions and grapes are not for cats: they are poison.
+Мяу! Тогда спрашивайте или дайте команду.	Meow! Then ask away or give me a command.
+Мяу! Верно!	Meow! Correct!
+Точно! Заслужили вкусняшку.	Exactly! You have earned a treat.
+Мяу, почти! Ответ:	Meow, almost! The answer:
+Мимо миски. Правильно так:	Missed the bowl. The right answer:
+Зеваю. Но слушаю.	I am yawning. But I am listening.
+Отлично! Хвост трубой.	Great! Tail up high.
+Так себе. Почешете за ушком?	So‑so. Will you scratch me behind the ear?
+Хорошо! Миска полная, вы рядом.	Good! My bowl is full and you are here.
+! Я Томми, домашний кот. Спросите меня про тело, моё или ваше, или дайте команду.	! I am Tommy, a house cat. Ask me about the body, mine or yours, or give me a command.
+Мяу? Я не расслышал.	Meow? I did not catch that.
+Запомнил: «	Remembered: “
+Мяу… Этого я не знаю. Я разбираюсь в теле человека и кошки.	Meow… I do not know that one. I know about the human body and the cat body.
+Не понял, но ушами повёл. Попробуйте так: «Зачем нужны почки?»	I did not get it, but I moved my ears. Try this: “What are kidneys for?”
+Томми	Tommy
+Мяу! Где мой корм?	Meow! Where is my food?
+Мур, я старался	Purr, I did my best
+Полосы не слетели?	Are my stripes still on?
+Мяу! Я готов	Meow! I am ready
+Потанцуем — и к миске	A dance, then the bowl
+Хвост трубой!	Tail up!
+Мяу, круто!	Meow, cool!
+Кто этот красавец?	Who is this handsome cat?
+Беру!	I will take them!
+Мур!	Purr!
+Ещё за ушком	Behind the ear, please
+Мяу! Погладь ещё	Meow! Pet me again
+Выберите Пульса или Томми и нажмите на танец.	Choose Pulse or Tommy and tap a dance.
+Где мой корм?	Where is my food?
+Кто там за дверью?	Who is behind the door?
+Полосы на месте	Stripes in place
+Почешите за ушком	Scratch behind my ear
+Кот	Cat
+Весь кот	The whole cat
+Спросите про котов и кошек	Ask about cats
+кота	of the cat
+Томми — настоящий домашний кот. Полосы, пятна на боках и чёрный кончик хвоста у модели такие же, как на его фотографиях.	Tommy is a real house cat. The stripes, the spots on his sides and the black tip of his tail are the same on the model as in his photos.
+Кто на сцене	Who is on stage
+Поймал! Снежинка растаяла на лапе.	Got it! The snowflake melted on his paw.
+нельзя есть, нельзя кушать, нельзя кормить, можно есть, можно кушать, чем кормить, чем тебя кормить	must not eat, cannot eat, not eat, not feed, can you eat, can eat, what to feed
+petmind.js|шоколад	chocolate
+petmind.js|лук	onion

@@ -14,23 +14,23 @@ import { bark, meow, chime, pant, purr, sneeze, cheer } from './sound.js';
 import { settings, saveSettings } from './perf.js';
 
 const R = Math.random, pickOne = (l) => l[Math.floor(R() * l.length)], ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-const WHO = [['dog', 'Пульс'], ['cat', 'Снежинка'], ['duo', 'Вместе'], ['turns', 'По очереди']];
+const WHO = [['dog', 'Пульс'], ['tommy', 'Томми'], ['cat', 'Снежинка'], ['duo', 'Вместе'], ['turns', 'По очереди']];
 const DISC = { breakdance: ['rays', 0.5], waltz: ['petals', 0.1], disco: ['tiles', 0.12], moonwalk: ['rings', 0], tango: ['glow', 0], robot: ['grid', 0], karajorga: ['petals', -0.12], twist: ['dots', 0.35] };
 const SAY = { // короткие реплики
   dare: ['А так умеешь?', 'Теперь ты!', 'Повтори‑ка!', 'Твой выход!'],
-  end: { dog: ['Гав! Спасибо!', 'Ещё! Ещё!', 'Хвост устал, а я нет'], cat: ['Мяу. Аплодируйте', 'Мур, это было легко', 'Можно вкусняшку?'] },
+  end: { dog: ['Гав! Спасибо!', 'Ещё! Ещё!', 'Хвост устал, а я нет'], cat: ['Мяу. Аплодируйте', 'Мур, это было легко', 'Можно вкусняшку?'], tommy: ['Мяу! Где мой корм?', 'Мур, я старался', 'Полосы не слетели?'] },
   tie: ['Ничья! Дай лапу!', 'Победила дружба!'],
-  idle: { dog: ['Какой танец?', 'Лапы сами пляшут!', 'Гав! Включай музыку'], cat: ['Я готова. Ты готов?', 'Мур. Жду музыку', 'Выбирай, я умею всё'] },
-  specs: { dog: ['Я звезда!', 'Мне идёт?', 'Крутой пёс!'], cat: ['Мур, стильно', 'Так и ходить буду', 'Ну как я вам?'] },
-  tap: { dog: ['Гав!', 'Приятно!', 'Почеши ещё!'], cat: ['Мур…', 'Мяу?', 'Можно за ушком'] },
+  idle: { dog: ['Какой танец?', 'Лапы сами пляшут!', 'Гав! Включай музыку'], cat: ['Я готова. Ты готов?', 'Мур. Жду музыку', 'Выбирай, я умею всё'], tommy: ['Мяу! Я готов', 'Потанцуем — и к миске', 'Хвост трубой!'] },
+  specs: { dog: ['Я звезда!', 'Мне идёт?', 'Крутой пёс!'], cat: ['Мур, стильно', 'Так и ходить буду', 'Ну как я вам?'], tommy: ['Мяу, круто!', 'Кто этот красавец?', 'Беру!'] },
+  tap: { dog: ['Гав!', 'Приятно!', 'Почеши ещё!'], cat: ['Мур…', 'Мяу?', 'Можно за ушком'], tommy: ['Мур!', 'Ещё за ушком', 'Мяу! Погладь ещё'] },
 };
 
 const HEAD = { dog: [[0, 0.93, 0.52], [0, 0.8, 0.77], [0.075, 0.83, 0.54], [-0.075, 0.83, 0.54], [0, 0.74, 0.6]], cat: [[0.055, 0.8, 0.37], [-0.055, 0.8, 0.37], [0, 0.66, 0.51], [0, 0.6, 0.42]] }; // границы головы, чтобы реплика её не закрывала
 
 export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, live, gaze, perf, wake, toast, calm, flyTo, light, catOpen, redraw, busy }) {
   const st = { on: false, who: 'dog' }, D = {}; let run = null, last = null, own = 'dog', fx = null, music = null, ticket = 0, doneAt = 0, talkAt = 0;
-  for (const kind of ['dog', 'cat']) D[kind] = { kind, q: PETS[kind], P: blankPose(), T: blankPose(), A: { R: PETS[kind].S.rig, dog: kind === 'dog', m: 1, side: 1 }, x: 0, k: 1, up: [], sayTo: 0, happy: 0, wink: 0, blink: 2 };
-  const cast = () => (st.who === 'dog' || st.who === 'cat' ? [D[st.who]] : [D.dog, D.cat]), two = () => st.who === 'duo' || st.who === 'turns';
+  for (const kind of ['dog', 'tommy', 'cat']) D[kind] = { kind, sp: kind === 'dog' ? 'dog' : 'cat', q: PETS[kind], P: blankPose(), T: blankPose(), A: { R: PETS[kind].S.rig, dog: kind === 'dog', m: 1, side: 1 }, x: 0, k: 1, up: [], sayTo: 0, happy: 0, wink: 0, blink: 2 };
+  const cast = () => (D[st.who] ? [D[st.who]] : [D.dog, D.cat]), two = () => st.who === 'duo' || st.who === 'turns', locked = (w) => w !== 'dog' && w !== 'tommy' && !catOpen(); // Снежинка и танцы вдвоём открываются вместе с секретом
   // ---------------- плашка на сцене: что играет и как остановить ----------------
   const dock = document.createElement('div'); dock.className = 'pet-dock'; dock.hidden = true; el.append(dock);
   for (const d of Object.values(D)) { d.el = document.createElement('div'); d.el.className = 'pet-say dog-say'; d.el.hidden = true; el.append(d.el); }
@@ -64,7 +64,7 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
   }
   function stand(d) { dropPose(d.q.pet); quad(d.P, d.A); d.P.x = d.home; const g = d.q.pet.group; g.position.set(d.home, 0, d.q.z * d.k); g.scale.setScalar(d.k); d.q.pet.U.uWalk.value.set(0, 0); d.up.length = 0; }
   st.open = async () => {
-    if (st.on) return; st.on = true; fx ||= initPetFx(scene); if (!catOpen() && st.who !== 'dog') st.who = 'dog'; own = st.who === 'cat' ? 'cat' : 'dog'; talkAt = performance.now() + 1500; doneAt = 0; place();
+    if (st.on) return; st.on = true; fx ||= initPetFx(scene); if (locked(st.who)) st.who = 'dog'; own = D[st.who] ? st.who : 'dog'; talkAt = performance.now() + 1500; doneAt = 0; place();
     if (await gather()) st.view(0.01);
   };
   st.close = () => {
@@ -72,7 +72,7 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
     for (const d of Object.values(D)) { d.el.hidden = true; if (d.q.pet) { dropPose(d.q.pet); const g = d.q.pet.group; g.position.set(0, 0, d.q.z); g.visible = false; } }
   };
   st.setWho = async (w) => {
-    if ((w !== 'dog' && !catOpen()) || (w === st.who && cast()[0].q.pet)) return; const was = run && run.phase === 'dance' ? run.d.id : null; halt(); st.who = w; own = w === 'cat' ? 'cat' : w === 'dog' ? 'dog' : own; redraw();
+    if (locked(w) || (w === st.who && cast()[0].q.pet)) return; const was = run && run.phase === 'dance' ? run.d.id : null; halt(); st.who = w; own = D[w] ? w : own === 'tommy' ? 'dog' : own; redraw();
     if (await gather()) { st.view(700); if (was) st.play(was); }
   };
   const halt = () => { if (run) { run = null; music.stop(); light(null); fx.disc.off(); for (const d of cast()) { d.el.hidden = true; if (d.q.pet) stand(d); } } doneAt = 0; drawDock(); };
@@ -99,8 +99,8 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
   function react(id) { // id или случайная из подходящих
     if (!run || run.phase !== 'dance' || run.re) return false; const C = cast(), pair = st.who === 'duo' && (run.d.id === 'waltz' || run.d.id === 'tango'), m = run.beat % 32;
     if (run.d.id === 'breakdance' && m > 5) return false; if (run.d.id === 'robot' && run.beat % 16 > 8) return false; // на полу и «без батарейки» не отвлекаемся
-    const fit = Object.keys(REACT).filter((k) => { const q = REACT[k], a = C.find((d) => q.who === 'any' || d.kind === q.who); if (!a || (q.specs && a.q.specs.now.shape === 'none')) return false; if (C.length < 2) return !!q.solo; return pair ? q.pair || k === 'slip' || k === 'sneeze' : !q.pair; });
-    const k = id && fit.includes(id) ? id : pickOne(fit.filter((q) => !run.seen.includes(q))) || pickOne(fit); if (!k) return false; const q = REACT[k], L = C.filter((d) => q.who === 'any' || d.kind === q.who), a = id && st.tapped && L.includes(st.tapped) ? st.tapped : pickOne(L);
+    const fit = Object.keys(REACT).filter((k) => { const q = REACT[k], a = C.find((d) => q.who === 'any' || d.sp === q.who); if (!a || (q.specs && a.q.specs.now.shape === 'none')) return false; if (C.length < 2) return !!q.solo; return pair ? q.pair || k === 'slip' || k === 'sneeze' : !q.pair; });
+    const k = id && fit.includes(id) ? id : pickOne(fit.filter((q) => !run.seen.includes(q))) || pickOne(fit); if (!k) return false; const q = REACT[k], L = C.filter((d) => q.who === 'any' || d.sp === q.who), a = id && st.tapped && L.includes(st.tapped) ? st.tapped : pickOne(L);
     run.re = { q, a, b: C.find((d) => d !== a), k: 0, step: 0 }; run.seen.push(k); if (run.seen.length > 3) run.seen.shift(); return true;
   }
   function reactStep(dt) {
@@ -208,7 +208,7 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
     for (const d of C) if (!d.el.hidden && (now > d.sayTo || !d.q.pet)) d.el.hidden = true;
     if (C.some((d) => !d.el.hidden)) {
       for (const d of C) if (d.q.pet) {
-        d.box = [1e4, 1e4, -1e4, -1e4]; for (const p of HEAD[d.kind]) { const [x, y] = onScreen(d, p, W, H); d.box = [Math.min(d.box[0], x - 6), Math.min(d.box[1], y - 6), Math.max(d.box[2], x + 6), Math.max(d.box[3], y + 6)]; }
+        d.box = [1e4, 1e4, -1e4, -1e4]; for (const p of HEAD[d.sp]) { const [x, y] = onScreen(d, p, W, H); d.box = [Math.min(d.box[0], x - 6), Math.min(d.box[1], y - 6), Math.max(d.box[2], x + 6), Math.max(d.box[3], y + 6)]; }
         taken.push([...d.box, 10]); const paw = d.q.S.rig.J[0][3]; for (const m of [1, -1]) { const [x, y] = onScreen(d, [paw[0] * m, paw[1], paw[2]], W, H); taken.push([x - 16, y - 16, x + 16, y + 16, 1.5]); }
       }
       taken.push([tools.offsetLeft - 6, 0, W, tools.offsetTop + tools.offsetHeight + 4, 6]);
@@ -225,13 +225,13 @@ export function initPetStage({ scene, camera, renderer, el, panel, PETS, need, l
   // ---------------- панель ----------------
   st.html = () => {
     const open = catOpen(), live = run && run.phase !== 'back', S = specsOf(own);
-    return `<h2>Танцпол</h2><p>${open ? 'Выберите, кто выйдет на сцену, и нажмите на танец.' : 'Нажмите на танец, и Пульс начнёт.'} Во время танца можно нажать на самого танцора.</p>
-      <h4>Кто танцует</h4><div class="seg pet-who" role="group" aria-label="Кто танцует">${WHO.map(([k, t]) => `<button data-who="${k}" aria-pressed="${st.who === k}" class="${st.who === k ? 'on' : ''}" ${k !== 'dog' && !open ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    return `<h2>Танцпол</h2><p>${open ? 'Выберите, кто выйдет на сцену, и нажмите на танец.' : 'Выберите Пульса или Томми и нажмите на танец.'} Во время танца можно нажать на самого танцора.</p>
+      <h4>Кто танцует</h4><div class="seg pet-who" role="group" aria-label="Кто танцует">${WHO.map(([k, t]) => `<button data-who="${k}" aria-pressed="${st.who === k}" class="${st.who === k ? 'on' : ''}" ${locked(k) ? 'disabled' : ''}>${t}</button>`).join('')}</div>
       ${open ? '' : '<p class="pet-lock">Пульс ищет пару для вальса. Кто‑то маленький теряет в игре «По следу» льдинки с отпечатками лап. Найдите его, и откроются танцы вдвоём.</p>'}
       <h4>Танец</h4><div class="pet-dances">${DANCES.map((d) => { const on = live && run.d === d; return `<button data-dance="${d.id}" style="--c:${d.color}" aria-pressed="${!!on}" class="${on ? 'on' : ''}">${svg(d)}<span><b>${d.name}</b><small>${on ? 'Нажмите, чтобы остановить' : d.mood}</small></span></button>`; }).join('')}</div>
       <button class="btn wide ${live ? 'pet-stop' : 'accent'}" data-go>${live ? 'Остановить танец' : last ? `Повторить: ${last.name}` : 'Начать с брейк‑данса'}</button>
       <label class="switch"><input type="checkbox" data-music ${settings.sound !== false && settings.petMusic !== false ? 'checked' : ''}><i></i><span>Музыка</span></label>
-      <h4>Очки</h4>${open ? `<div class="seg" role="group" aria-label="Чьи очки">${WHO.slice(0, 2).map(([k, t]) => `<button data-own="${k}" aria-pressed="${own === k}" class="${own === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+      <h4>Очки</h4>${`<div class="seg" role="group" aria-label="Чьи очки">${WHO.filter(([k]) => D[k] && !locked(k)).map(([k, t]) => `<button data-own="${k}" aria-pressed="${own === k}" class="${own === k ? 'on' : ''}">${t}</button>`).join('')}</div>`}
       <div class="pet-specs" role="group" aria-label="Форма очков">${SHAPES.map(([k, t]) => `<button data-shape="${k}" aria-pressed="${S.shape === k}" class="${S.shape === k ? 'on' : ''}">${shapeIcon(k)}<span>${t}</span></button>`).join('')}</div>
       <div class="pet-cols" role="group" aria-label="Цвет очков">${COLORS.map((c) => `<button data-col="${c.id}" aria-pressed="${S.color === c.id}" class="${S.color === c.id ? 'on' : ''}" title="${c.name}" aria-label="${c.name}" style="--d:${c.dot}" ${S.shape === 'none' ? 'disabled' : ''}></button>`).join('')}<span>${S.shape === 'none' ? 'Сначала выберите форму' : COLORS.find((c) => c.id === S.color).name}</span></div>
       <p class="pet-note">Очки остаются на мордочке и в игре «По следу».</p>`;

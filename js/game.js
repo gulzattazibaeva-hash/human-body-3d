@@ -192,6 +192,7 @@ export function initGame({ scene, camera, controls, stage, panel, atlas, esc, st
         <div class="trails">${TRAILS.map((t) => `<button data-trail="${t.id}" style="--c:${t.c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.icon}"/></svg><span><b>${t.name}</b><small>${t.sub} · ${t.steps.length} загадок</small></span>${diary.stars[t.id] ? star(diary.stars[t.id]) : '<em>Играть</em>'}</button>`).join('')}</div>
         <div class="btn-row"><button class="btn" data-pet>Погладить Пульса</button><button class="btn" data-inside>Как он устроен внутри</button></div>
         <button class="btn wide dance-btn talk-btn" data-talk>Поговорить с Пульсом<small>Он отвечает на вопросы о теле и слушается команд</small></button>
+        <button class="btn wide dance-btn tom-btn" data-tommy>Кот Томми<small>Домашний полосатый кот. Рассмотрите его, погладьте и поговорите</small></button>
         <button class="btn wide dance-btn" data-floor>Танцпол<small>Пульс танцует в очках. Вы выбираете танец</small></button>
         <h4>Дневник</h4>
         <p class="line"><b>Находки: ${nF} из ${totF}</b> Они прячутся в разных слоях тела. Нажимайте на то, что кажется интересным.</p>
@@ -228,7 +229,7 @@ export function initGame({ scene, camera, controls, stage, panel, atlas, esc, st
     const all = (q, f) => panel.querySelectorAll(q).forEach((b) => (b.onclick = () => f(b)));
     all('[data-trail]', (b) => begin(b.dataset.trail)); all('[data-layer]', (b) => { const was = layer; setLayer(b.dataset.layer); if (phone() && (was === 'organs') !== (layer === 'organs')) home(700); render(true); const n = panel.querySelector(`[data-layer="${layer}"]`); if (n) n.focus({ preventScroll: true }); });
     all('[data-treat]', treat); all('[data-next]', () => next()); all('[data-leave]', leave); all('[data-pet]', petDog); all('[data-min]', () => { min = !min; render(); home(500); });
-    all('[data-talk]', () => { zoo.choose('dog'); zoo.talk(true); switchView('zoo'); }); all('[data-inside]', () => { zoo.floor(false); zoo.talk(false); zoo.choose('dog'); switchView('zoo'); }); all('[data-floor]', () => { zoo.choose('dog'); zoo.floor(true); switchView('zoo'); }); all('[data-atlas]', () => openAtlas(last.id)); all('[data-quiz]', () => switchView('quiz'));
+    all('[data-talk]', () => { zoo.choose('dog'); zoo.talk(true); switchView('zoo'); }); all('[data-tommy]', () => { zoo.floor(false); zoo.talk(false); zoo.choose('tommy'); switchView('zoo'); }); all('[data-inside]', () => { zoo.floor(false); zoo.talk(false); zoo.choose('dog'); switchView('zoo'); }); all('[data-floor]', () => { zoo.choose('dog'); zoo.floor(true); switchView('zoo'); }); all('[data-atlas]', () => openAtlas(last.id)); all('[data-quiz]', () => switchView('quiz'));
     all('[data-reset]', () => { if (!sure) { sure = true; render(true); setTimeout(() => { if (sure) { sure = false; if (game.mode === 'menu') render(true); } }, 5000); return; } sure = false; Object.assign(diary, { stars: {}, finds: [], quiz: 0 }); saveDiary(); collar(); render(); toast('Дневник пуст. Можно начинать сначала.'); });
     const cv = panel.querySelector('.info-pic canvas'); if (cv && cv.offsetParent) portrait(structures.get(last.id), cv);
     panel.scrollTop = keep ? top : 0;

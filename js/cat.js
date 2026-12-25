@@ -27,7 +27,8 @@ const paw = (x, y, z, cx, cz) => {
   for (const q of [-0.0195, -0.0068, 0.0068, 0.0195]) d = smin(d, ell(x, y, z, cx + q, 0.0165, cz + 0.031 - Math.abs(q) * 0.5, 0.0085, 0.0145, 0.014), 0.006);
   return d;
 };
-export function catSDF(X, y, z) {
+// ear — высота уха, cheek — насколько шире щёки
+export function catSDF(X, y, z, ear = 0.088, cheek = 0) {
   const x = Math.abs(X);
   let d = smin(ell(x, y, z, 0, 0.452, 0.135, 0.097, 0.118, 0.2), ell(x, y, z, 0, 0.462, -0.1, 0.09, 0.101, 0.23), 0.06);
   d = smin(d, ell(x, y, z, 0, 0.468, -0.295, 0.085, 0.099, 0.135), 0.06);
@@ -39,13 +40,13 @@ export function catSDF(X, y, z) {
   }
   if (z > 0.27 && y > 0.5) {
     let h = ell(x, y, z, 0, 0.674, 0.42, 0.069, 0.061, 0.073);
-    h = smin(h, ell(x, y, z, 0.034, 0.648, 0.442, 0.035, 0.033, 0.036), 0.025);
+    h = smin(h, ell(x, y, z, 0.034 + cheek, 0.648, 0.442, 0.035, 0.033, 0.036), 0.025);
     h = smin(h, ell(x, y, z, 0, 0.657, 0.478, 0.017, 0.019, 0.034), 0.022);
     h = smin(h, ell(x, y, z, 0.0125, 0.6345, 0.494, 0.0185, 0.0155, 0.0205), 0.012);
     h = smin(h, ell(x, y, z, 0, 0.6205, 0.484, 0.015, 0.0125, 0.0185), 0.01);
     // ухо: плоский конус с выемкой спереди
-    const ey = (y - 0.712) / 0.088, ex = x - 0.043 - 0.019 * ey, r = 0.0305 * (1 - ey) ** 0.8 || 0;
-    let e = ey > 1 ? Math.hypot(ex, y - 0.8, z - 0.4) : Math.max(Math.hypot(ex, (z - 0.402) * 1.9) - Math.max(0.003, r), (0.69 - y));
+    const ey = (y - 0.712) / ear, ex = x - 0.043 - 0.019 * ey, r = 0.0305 * (1 - ey) ** 0.8 || 0;
+    let e = ey > 1 ? Math.hypot(ex, y - 0.712 - ear, z - 0.4) : Math.max(Math.hypot(ex, (z - 0.402) * 1.9) - Math.max(0.003, r), (0.69 - y));
     e = smax(e * 0.75, -ell(x, y, z, 0.053, 0.744, 0.426, 0.0185, 0.034, 0.021), 0.005);
     h = smin(h, e, 0.012);
     h = smax(h, -ell(x, y, z, 0.0325, 0.6795, 0.492, 0.0145, 0.012, 0.012), 0.009); // глазница
@@ -101,6 +102,34 @@ function paintCat(g, coat) {
     const ear = y > 0.715 && z > 0.4 ? smoothstep(0.024, 0.012, Math.hypot(x - 0.053, (y - 0.742) * 0.55)) * smoothstep(0.1, 0.5, n.getZ(i)) : 0; // внутри уха
     c.lerp(pink, ear * 0.75);
     const k = 0.93 + 0.22 * w; a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+}
+
+// Томми — настоящий домашний кот, окрас снят с его фотографий: серо‑бурый, по бокам полосы
+// распадаются на пятна, по спине тёмный ремень, на груди «ожерелье», рыжеватые мордочка и уши,
+// светлый подбородок, хвост в кольцах с чёрным кончиком
+const TOMMY_COAT = { id: 'tommy', name: 'Как на фото', dot: '#6b5d49', base: '#6f6351', dark: '#15110e', light: '#c4b79f', warm: '#86592f', eye: '#8f8434', nose: '#a4563f' };
+function paintTommy(g, coat) {
+  const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3), base = C(coat.base), dark = C(coat.dark), light = C(coat.light), warm = C(coat.warm), c = new THREE.Color(), S = smoothstep;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), x = Math.abs(X), y = p.getY(i), z = p.getZ(i), w = fbm(X * 15 + 3, y * 15, z * 15, 3) - 0.5, w2 = fbm(X * 34, y * 34 + 7, z * 34, 2) - 0.5, tail = z < -0.42 && y > 0.33, head = S(0.33, 0.39, z) * S(0.56, 0.6, y);
+    c.copy(base).lerp(light, 0.22 * S(0.1, 0.35, w2)); let m = 0, r = 0;
+    if (tail) { m = Math.max(S(-0.1, 0.5, Math.sin(z * 62 + y * 58) + w * 0.8) * 0.85, S(-0.8, -0.85, z) * S(0.46, 0.5, y), S(0.3, 0.8, n.getY(i)) * 0.6); }
+    else if (head > 0.5) {
+      const top = S(0.69, 0.715, y), cheek = S(0.03, 0.045, x) * S(0.5, 0.47, z);
+      m = Math.max(top * S(0.15, 0.6, Math.sin(x * 330 + 1.5 + w)) * 0.95 * S(0.735, 0.72, y), cheek * S(0.695, 0.68, y) * S(0.1, 0.6, Math.sin(y * 230 - z * 120 + 0.6)) * 0.85); // «М» на лбу и полосы на щеках
+      m = Math.max(m, S(0.011, 0.004, Math.abs(y - 0.683 - (x - 0.045) * 0.25)) * S(0.044, 0.05, x) * S(0.42, 0.44, z) * 0.9); // «стрелка» от глаза
+      r = 0.32 * S(0.41, 0.47, z) + 0.1; m = Math.max(m, S(0.0075, 0.003, Math.abs(x - 0.017 - (y - 0.7) * 0.25)) * S(0.692, 0.7, y) * S(0.42, 0.45, z) * 0.9, S(0.0055, 0.002, Math.abs(y - 0.652 - (x - 0.045) * 0.5)) * S(0.034, 0.04, x) * S(0.4, 0.42, z) * 0.9); if (y > 0.725) { m = Math.max(S(0.755, 0.772, y) * 0.9, S(0.2, -0.4, n.getZ(i)) * 0.45); r = 0.5; }
+    } else if (y < 0.36) { m = S(0.15, 0.6, Math.sin(y * 138 + w * 4 + (z > 0 ? 0.6 : 0)) + w * 0.6) * 0.92; r = 0.45 * S(0.2, 0.06, y); m = Math.max(m, S(0.02, 0.01, y) * 0.8); }
+    else if (z > 0.2) { const f = S(0.25, 0.7, n.getZ(i)) * S(0.56, 0.5, y); m = Math.max(S(0.2, 0.62, Math.sin((y * 0.75 - z) * 104 + w * 4)) * (1 - f), S(0.3, 0.7, Math.sin((y - x * 0.7) * 125 + w * 3)) * f) * 0.9; r = 0.35 * S(0.05, 0.02, x) * S(0.5, 0.42, y); } // ожерелье и полосы шеи
+    else { const line = Math.sin(z * 118 + w * 9 + y * 12), gap = S(-0.75, 0.05, Math.sin(y * 98 + z * 30 + w * 12)), side = S(0.56, 0.5, y); m = S(-0.05, 0.5, line + w * 1.2) * (1 - 0.8 * side * (1 - gap)) * 0.86; }
+    if (!tail && head < 0.5 && z < 0.3) m = Math.max(m, S(0.036, 0.014, x + w * 0.02) * S(0.51, 0.545, y) * 0.95); // тёмный ремень по спине
+    c.lerp(warm, r).lerp(dark, Math.min(1, m));
+    let l = Math.max(S(-0.6, -0.95, n.getY(i)) * (y > 0.3 && y < 0.5 && z < 0.2 ? 0.55 : 0), head * S(0.632, 0.622, y) * S(0.43, 0.46, z) * 0.95, head * S(0.026, 0.014, Math.hypot(x - 0.012, y - 0.632)) * 0.5);
+    l = Math.max(l, head * S(0.0235, 0.0175, Math.hypot(x - 0.0325, y - 0.682)) * (z > 0.45 ? 0.6 : 0)); c.lerp(light, l); // светлые подбородок и «очки» вокруг глаз
+    c.lerp(warm, y > 0.715 && z > 0.4 ? S(0.024, 0.012, Math.hypot(x - 0.053, (y - 0.742) * 0.55)) * S(0.1, 0.5, n.getZ(i)) * 0.6 : 0);
+    const k = 0.94 + 0.24 * w + 0.16 * w2; a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k;
   }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
 }
@@ -382,7 +411,7 @@ vec3 transformed = position + (normal + lay * vS * 0.75) * vS * len; vF = positi
     const g = x.createRadialGradient(64, 64, 6, 64, 64, 56), e = C(c.eye); g.addColorStop(0, '#' + e.clone().lerp(C('#fff6b0'), S.slit ? 0.55 : 0.3).getHexString()); g.addColorStop(0.6, c.eye); g.addColorStop(1, '#' + e.clone().multiplyScalar(0.4).getHexString());
     x.fillStyle = g; x.beginPath(); x.arc(64, 64, 57, 0, 7); x.fill();
     x.strokeStyle = 'rgba(30,25,5,.25)'; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283; x.beginPath(); x.moveTo(64 + Math.cos(a) * 16, 64 + Math.sin(a) * 16); x.lineTo(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 54); x.stroke(); }
-    x.fillStyle = '#050505'; x.beginPath(); if (S.slit) x.ellipse(64, 64, 13, 44, 0, 0, 7); else x.arc(64, 64, 25, 0, 7); x.fill();
+    x.fillStyle = '#050505'; x.beginPath(); if (S.slit) x.ellipse(64, 64, S.slit === true ? 13 : S.slit, 44, 0, 0, 7); else x.arc(64, 64, 25, 0, 7); x.fill();
     x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.arc(80, 42, 8, 0, 7); x.fill();
     irisT.needsUpdate = true;
   }
@@ -438,3 +467,7 @@ vec3 lay = position.y > 0.2 && position.z > 0.36 ? vec3(0.0, -0.25, -0.9) : vec3
   bone('cTeeth', mirror((s) => [cone(s * 0.0095, 0.6335, 0.4905, 0.0022, 0.0125, false), cone(s * 0.0075, 0.636, 0.486, 0.0019, 0.009, true), ...[0, 1, 2].map((i) => cone(s * (0.0145 + i * 0.0035), 0.6365, 0.475 - i * 0.0095, 0.0024, 0.0065, false)), ...[0, 1, 2].map((i) => cone(s * (0.002 + i * 0.0017), 0.6385, 0.4945, 0.0008, 0.003, false))]), { gap: 0.001, at: [0.01, 0.635, 0.49] });
   },
 };
+// Томми: то же кошачье тело, свой окрас
+// (бока чуть круглее, зрачки широкие, как в комнате вечером)
+const tommySDF = (x, y, z) => { const d = catSDF(x, y, z, 0.068, 0.009); return z > 0.3 || z < -0.42 ? d : smin(d, ell(x, y, z, 0, 0.445, -0.06, 0.104, 0.112, 0.27), 0.05); };
+export const TOMMY = { ...CAT, sdf: tommySDF, slit: 42, wait: 'Томми идёт к вам…', coats: [TOMMY_COAT], paint: paintTommy };

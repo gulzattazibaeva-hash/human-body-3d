@@ -1,10 +1,10 @@
 // =============================================================
-//  zoo.js — животные. Пёс Пульс живёт в игре и доступен всем, кошка
+//  zoo.js — животные. Пёс Пульс и кот Томми доступны всем, кошка
 //  Снежинка прячется в секретном режиме. Слои, подписи, карточки
 //  органов, сравнение с человеком, походка, сценки и танцпол.
 // =============================================================
 import * as THREE from 'three';
-import { buildPet, CAT } from './cat.js';
+import { buildPet, CAT, TOMMY } from './cat.js';
 import { DOG, DOG_INFO, DOG_TABLE, DOG_ASK } from './dog.js';
 import { bark, pant, purr, meow, tsk, chime } from './sound.js';
 import { makeSpecs, DEFAULT } from './specs.js';
@@ -91,13 +91,15 @@ const INFO = {
   cOptic: ['Зрительные нервы', 'Передают картинку от глаз в мозг.', 'Устроены так же.'],
 };
 const TABLE = [['Пульс в покое', '120–180', '60–90'], ['Вдохов в минуту', '16–30', '12–20'], ['Температура', '38–39,2 °C', '36,1–37,2 °C'], ['Костей', '≈ 240', '206'], ['Пар рёбер', '13', '12'], ['Зубов', '30', '32'], ['Сон', '12–16 ч', '7–9 ч'], ['Слышит звуки до', '≈ 64 кГц', '20 кГц']];
-const ASK = [['Почему кошка падает на лапы?', 'Внутреннее ухо чувствует, где верх. Кошка за доли секунды поворачивает сначала голову и передние лапы, потом задние. Но с большой высоты она всё равно может пораниться.'], ['Почему кошка мурлычет?', 'Мозг посылает быстрые сигналы мышцам гортани, и они дрожат около 25 раз в секунду. Кошка мурчит от удовольствия, а иногда чтобы успокоиться.'], ['Что значит медленно моргать?', 'Так кошка показывает, что доверяет вам. Моргните медленно в ответ.'], ['Чем нельзя кормить кошку?', 'Шоколадом, луком, чесноком, виноградом и человеческими лекарствами. Если кошка это съела, позвоните ветеринару.'], ['Когда нужен ветеринар?', 'Если кошка не ест больше суток, тяжело дышит, не может сходить в туалет или прячется и не встаёт.']];
+const ASK = [['Почему кошка падает на лапы?', 'Внутреннее ухо чувствует, где верх. Кошка за доли секунды поворачивает сначала голову и передние лапы, потом задние. Но с большой высоты она всё равно может пораниться.'], ['Почему кошка мурлычет?', 'Мозг посылает быстрые сигналы мышцам гортани, и они дрожат около 25 раз в секунду. Кошка мурчит от удовольствия, а иногда чтобы успокоиться.'], ['Что значит медленно моргать?', 'Так кошка показывает, что доверяет вам. Моргните медленно в ответ.'], ['Чем нельзя кормить кошку?', 'Кошкам нельзя шоколад, лук, чеснок, виноград и человеческие лекарства. Если кошка это съела, позвоните ветеринару.'], ['Когда нужен ветеринар?', 'Если кошка не ест больше суток, тяжело дышит, не может сходить в туалет или прячется и не встаёт.']];
 
 // всё, чем звери отличаются в интерфейсе. hr и rr — для модели, wag — размах хвоста
 const PETS = {
-  cat: { S: CAT, INFO, TABLE, ASK, name: 'Кошка', nick: 'Кошка Снежинка', coat: 'white', whole: 'Вся кошка', ask: 'Спросите про кошку', of: 'кошки', big: 'примерно в два раза', z: 0.17, hr: 150, rr: 24, wag: [0.13, 1.3, 0.05], y: 0.42, d: 1, up: [[0, 0.8, 0.57], [0, 0.6, -0.7], [0, 0.6, 0]], dn: [[0.06, 0, 0.39], [0.06, 0, -0.16]] },
-  dog: { S: DOG, INFO: DOG_INFO, TABLE: DOG_TABLE, ASK: DOG_ASK, name: 'Собака', nick: 'Пёс Пульс', whole: 'Вся собака', ask: 'Спросите про собаку', of: 'собаки', z: 0, hr: 95, rr: 22, wag: [0.1, 5.2, 0.02], y: 0.47, d: 1.13, up: [[0, 0.93, 0.53], [0, 0.93, -0.74], [0, 0.7, 0]], dn: [[0.07, 0, 0.27], [0.07, 0, -0.32]] },
+  // порядок здесь — порядок кнопок; who — имя на кнопке, secret — виден только в режиме разработчика
+  cat: { S: CAT, INFO, TABLE, ASK, name: 'Кошка', nick: 'Кошка Снежинка', who: 'Снежинка', secret: true, coat: 'white', whole: 'Вся кошка', ask: 'Спросите про кошку', of: 'кошки', big: 'примерно в два раза', z: 0.17, hr: 150, rr: 24, wag: [0.13, 1.3, 0.05], y: 0.42, d: 1, up: [[0, 0.8, 0.57], [0, 0.6, -0.7], [0, 0.6, 0]], dn: [[0.06, 0, 0.39], [0.06, 0, -0.16]] },
+  dog: { S: DOG, INFO: DOG_INFO, TABLE: DOG_TABLE, ASK: DOG_ASK, name: 'Собака', nick: 'Пёс Пульс', who: 'Пульс', whole: 'Вся собака', ask: 'Спросите про собаку', of: 'собаки', z: 0, hr: 95, rr: 22, wag: [0.1, 5.2, 0.02], y: 0.47, d: 1.13, up: [[0, 0.93, 0.53], [0, 0.93, -0.74], [0, 0.7, 0]], dn: [[0.07, 0, 0.27], [0.07, 0, -0.32]] },
 };
+PETS.tommy = { ...PETS.cat, S: TOMMY, name: 'Кот', nick: 'Кот Томми', who: 'Томми', secret: false, coat: 'tommy', whole: 'Весь кот', ask: 'Спросите про котов и кошек', of: 'кота', about: 'Томми — настоящий домашний кот. Полосы, пятна на боках и чёрный кончик хвоста у модели такие же, как на его фотографиях.', wag: [0.14, 1.6, 0.05], hr: 145 };
 
 export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake, toast, isDev, backToGame, openDev, openAtlas, openIll, setSnow, light, catOpen }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,7 +137,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   };
   function build() {
     const q = P;
-    zoo.need(q === PETS.cat ? 'cat' : 'dog', true).then(() => { if (P === q) { load.hidden = true; if (zoo.active && !floor) place(); } }, (e) => { console.error(e); load.hidden = false; load.textContent = 'Не получилось собрать модель. Обновите страницу.'; });
+    zoo.need(zoo.kind, true).then(() => { if (P === q) { load.hidden = true; if (zoo.active && !floor) place(); } }, (e) => { console.error(e); load.hidden = false; load.textContent = 'Не получилось собрать модель. Обновите страницу.'; });
   }
   // поставить выбранного зверя на подиум
   function place() {
@@ -191,13 +193,13 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     panel.classList.toggle('min', min);
     const list = c ? LAYERS.filter(([id]) => on.has(id) && id !== 'fur').map(([id, name, col]) => `<h4>${name}</h4><div class="chips">${[...c.parts.values()].filter((s) => s.layer === id && INFO[s.id]).map((s) => `<button class="chip${s.id === sel ? ' on' : ''}" data-part="${s.id}" style="--c:${col}">${esc(INFO[s.id][0])}</button>`).join('')}</div>`).join('') : '';
     panel.innerHTML = `<div class="lab-top"><div class="lab-grab"><button class="lab-collapse" data-min aria-label="${min ? 'Развернуть панель' : 'Свернуть панель'}">${min ? '▲' : '▼'}</button></div>
-        <div class="zoo-nav">${isDev() && !floor ? `<h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div>` : isDev() ? '' : '<button class="btn back" data-game aria-label="Вернуться к игре">← <span class="lng">Вернуться к игре</span><span class="shr">Игра</span></button>'}<div class="seg zoo-tabs" role="group" aria-label="Раздел">${[['body', 'Как устроен', 'Тело'], ['talk', 'Поговорить', 'Чат'], ['floor', 'Танцпол', 'Танцы']].map(([k, t, s]) => { const me = k === (talking ? 'talk' : floor ? 'floor' : 'body'); return `<button data-tab="${k}" aria-pressed="${me}" aria-label="${t}" class="${me ? 'on' : ''}"><span class="lng">${t}</span><span class="shr">${s}</span></button>`; }).join('')}</div></div>${floor || talking ? '' : `<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div>`}</div>
+        <div class="zoo-nav">${isDev() ? (floor ? '' : '<h3>Животные</h3>') : '<button class="btn back" data-game aria-label="Вернуться к игре">← <span class="lng">Вернуться к игре</span><span class="shr">Игра</span></button>'}${floor ? '' : `<div class="seg zoo-who" role="group" aria-label="Кто на сцене">${['dog', 'tommy', 'cat'].filter((k) => isDev() || !PETS[k].secret).map((k) => `<button data-kind="${k}" aria-pressed="${PETS[k] === P}" class="${PETS[k] === P ? 'on' : ''}">${PETS[k].who}</button>`).join('')}</div>`}<div class="seg zoo-tabs" role="group" aria-label="Раздел">${[['body', 'Как устроен', 'Тело'], ['talk', 'Поговорить', 'Чат'], ['floor', 'Танцпол', 'Танцы']].map(([k, t, s]) => { const me = k === (talking ? 'talk' : floor ? 'floor' : 'body'); return `<button data-tab="${k}" aria-pressed="${me}" aria-label="${t}" class="${me ? 'on' : ''}"><span class="lng">${t}</span><span class="shr">${s}</span></button>`; }).join('')}</div></div>${floor || talking ? '' : `<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div>`}</div>
       <div class="lab-body still">${talking ? talk.html() : floor ? dance.html() : `
-        ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `${found ? '<div class="secret-found"><b>Вы раскрыли секрет!</b><span>Это Снежинка. Следы её лапок вы видели на льдинках. Она ходит, где хочет, но теперь будет ждать вас здесь.</span></div>' : ''}<h2>${P.nick}</h2><p>Нажмите на любую часть ${P.of} или выберите её в списке. ${P.big ? `Модель крупнее настоящей кошки ${P.big}, чтобы было видно мелкие органы.` : 'Размер модели — как у крупной собаки.'}</p>`}
+        ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `${found && P === PETS.cat ? '<div class="secret-found"><b>Вы раскрыли секрет!</b><span>Это Снежинка. Следы её лапок вы видели на льдинках. Она ходит, где хочет, но теперь будет ждать вас здесь.</span></div>' : ''}<h2>${P.nick}</h2>${P.about ? `<p>${P.about}</p>` : ''}<p>Нажмите на любую часть ${P.of} или выберите её в списке. ${P.big ? `Модель крупнее настоящей кошки ${P.big}, чтобы было видно мелкие органы.` : 'Размер модели — как у крупной собаки.'}</p>`}
         <div class="btn-row"><button class="btn accent" data-pet>Погладить</button>${P.S.id === 'dog' ? '<button class="btn" data-bark>Голос!</button><button class="btn" data-tsk>Понюхай!</button>' : '<button class="btn" data-meow>Позвать</button><button class="btn" data-hunt>Поиграть</button>'}<button class="btn" data-home>${P.whole}</button></div>${found ? '<button class="btn wide" data-more>Что ещё открылось?</button>' : ''}
         <h4>Слои</h4><div class="zoo-lay">${LAYERS.map(([id, t, col]) => `<label class="switch"><input type="checkbox" data-layer="${id}" ${on.has(id) ? 'checked' : ''}><i></i><span style="--c:${col}"><u></u>${t}</span></label>`).join('')}</div>
         ${list}
-        <h4>Окрас</h4><div class="chips">${COATS.map((k) => `<button class="chip${k.id === P.coat ? ' on' : ''}" data-coat="${k.id}"><u style="background:${k.dot}"></u>${k.name}</button>`).join('')}</div>
+        ${COATS.length > 1 ? `<h4>Окрас</h4><div class="chips">${COATS.map((k) => `<button class="chip${k.id === P.coat ? ' on' : ''}" data-coat="${k.id}"><u style="background:${k.dot}"></u>${k.name}</button>`).join('')}</div>` : ''}
         <h4>${P.name} и человек</h4><table class="zoo-tab"><thead><tr><th></th><th>${P.name}</th><th>Человек</th></tr></thead><tbody>${P.TABLE.map((r) => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
         <h4>${P.ask}</h4><div class="zoo-ask">${P.ASK.map(([q, a], i) => `<button data-ask="${i}" aria-expanded="${ask === i}">${q}</button>${ask === i ? `<p>${a}</p>` : ''}`).join('')}</div>`}
       </div>`;
@@ -251,7 +253,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     }
     const J = 3.3, a = Math.min(1, t / J), hy = 0.78, B = 0.34, bk = Math.min(1, t / 1.2); // сначала пятится на B, чтобы прыгнуть и остаться в кадре
     if (t < J) { flake.position.set(0.16 * Math.sin(t * 2.3) + 0.05, hy + 0.1 + 0.16 * Math.sin(t * 3.1), P.z + 0.43 + 0.08 * Math.cos(t * 1.9) - 0.1 * a); if (bk < 1) { W.x -= dt * 8; W.y = Math.sin(bk * Math.PI) * 0.8; } else W.set(0, t > J - 0.7 ? 0.35 : 0); g.position.z = P.z - B * ease(bk); if (t > J - 0.7) g.position.x = Math.sin(t * 34) * 0.004; } // перед прыжком кошка переминается
-    else if (t < J + 0.6) { const k = (t - J) / 0.6; g.position.set(0, Math.sin(k * Math.PI) * 0.2, P.z - B * (1 - k)); W.set(1.6, Math.sin(k * Math.PI) * 1.3); if (k > 0.45 && flake.visible) { flake.visible = false; chime('ice'); toast('Поймала! Снежинка растаяла на лапе.'); } }
+    else if (t < J + 0.6) { const k = (t - J) / 0.6; g.position.set(0, Math.sin(k * Math.PI) * 0.2, P.z - B * (1 - k)); W.set(1.6, Math.sin(k * Math.PI) * 1.3); if (k > 0.45 && flake.visible) { flake.visible = false; chime('ice'); toast(P.secret ? 'Поймала! Снежинка растаяла на лапе.' : 'Поймал! Снежинка растаяла на лапе.'); } }
     else if (t < J + 1.2) { W.y = 0; g.position.set(0, 0, P.z); }
     else { W.set(0, 0); g.position.set(0, 0, P.z); act = null; petUntil = performance.now() + 1500; if (unfold) { unfold = min = false; render(); home(700); } } // панель свернули сами — сами и вернём
     return flake.visible ? flake.position : null;
@@ -260,7 +262,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   // ---------------- танцпол ----------------
   const dance = zoo.dance = initPetStage({ scene, camera, renderer, el: stage, panel, PETS, need: (k) => zoo.need(k), live: (...a) => zoo.live(...a), gaze: (...a) => zoo.gaze(...a), perf, wake, toast, calm, flyTo, light, catOpen, busy: (t) => { load.textContent = t; load.hidden = !t; }, redraw: () => { if (!floor || !zoo.active) return; if (innerWidth <= 900) min = dance.playing; const a = panel.scrollTop; render(); panel.scrollTop = min ? 0 : a; dance.dock(); } });
   zoo.floor = (v) => { // переключить раздел: «Как устроен» или «Танцпол»
-    if (v && talking) zoo.talk(false); if (floor === v) return; floor = v; min = false; atlas.classList.toggle('floor', v); if (!zoo.active) return;
+    if (v && talking) zoo.talk(false); if (floor === v) return; floor = v; min = false; atlas.classList.toggle('floor', v); if (v && (zoo.kind === 'tommy' || dance.who === 'tommy')) dance.who = zoo.kind; if (!zoo.active) return;
     if (v) { outsideOnly(); path.setAttribute('d', ''); render(); dance.open(); } else { dance.close(); if (cat()) place(); else { render(); build(); } home(700); }
   };
   // разговор: зверь стоит на подиуме целиком, рядом окно с сообщениями

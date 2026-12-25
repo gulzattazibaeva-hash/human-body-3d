@@ -1002,7 +1002,7 @@ function toast(msg) {
 }
 function switchView(name) {
   if (name === 'lab' && !lab) return; // модель ещё строится
-  if (name === 'zoo' && !(zoo && (settings.dev || zoo.kind === 'dog'))) return; // кошка — только в секретном режиме
+  if (name === 'zoo' && !(zoo && (settings.dev || zoo.kind !== 'cat'))) return; // кошка — только в секретном режиме
   if (name === 'game' && !game) return;
   if (state.lens) setLens(null);
   const viewId = ['lab', 'zoo', 'game'].includes(name) ? 'atlas' : name, tab = name === 'zoo' && !settings.dev ? 'game' : name;

@@ -46,13 +46,13 @@ const POSE = {
 function F2(P, i, A) { const f = A.R.J[0][3], l = P.leg[i]; l[1] = f[0] * 0.9; l[2] = 0; l[3] = f[2] - 0.13 * A.R.k; } // вторая половина позы «дай лапу»: откуда лапа поднялась
 function step(P, A, t, w) { for (let i = 0; i < 4; i++) { const l = P.leg[i], a = t * 13 + (i === 0 || i === 3 ? 0 : PI); l[2] += Math.max(0, sin(a)) * 0.05 * A.R.k * w; l[3] += Math.cos(a) * 0.035 * A.R.k * w; } }
 const ALIAS = { wake: 'stand', purr: 'sit', pet: 'happy', treat: 'happy', play: 'spin' }, LONG = new Set(['sit', 'lie', 'sleep', 'sad']);
-const THINK = { dog: ['Что это пахнет?', 'Я слушаю', 'Погладите?', 'Интересно…', 'Хвост на месте'], cat: ['Мур…', 'Я всё вижу', 'Тихо. Хорошо', 'Наблюдаю', 'Можно погладить'] };
+const THINK = { dog: ['Что это пахнет?', 'Я слушаю', 'Погладите?', 'Интересно…', 'Хвост на месте'], cat: ['Мур…', 'Я всё вижу', 'Тихо. Хорошо', 'Наблюдаю', 'Можно погладить'], tommy: ['Мур…', 'Где мой корм?', 'Кто там за дверью?', 'Полосы на месте', 'Почешите за ушком'] };
 
 export function initPetTalk({ camera, el, panel, PETS, live, gaze, wake, calm, catOpen, showPart, showLayer, outside, inside, dance, hunt, openAtlas, openIll }) {
   const store = loadMind(), T = {}, talk = { on: false, get kind() { return me && me.kind; } }; let me = null, seenAt = 0;
-  for (const kind of ['dog', 'cat']) { const S = PETS[kind].S; T[kind] = { kind, q: PETS[kind], A: { R: S.rig, dog: kind === 'dog', m: 1, side: 1 }, P: blankPose(), T: blankPose(), act: null, free: true, log: [], mind: null, chips: [], ph: 0, sayTo: 0, H: new THREE.Vector2(), want: 0, idea: 0 }; }
+  for (const kind of ['dog', 'tommy', 'cat']) { const S = PETS[kind].S; T[kind] = { kind, sp: kind === 'dog' ? 'dog' : 'cat', q: PETS[kind], A: { R: S.rig, dog: kind === 'dog', m: 1, side: 1 }, P: blankPose(), T: blankPose(), act: null, free: true, log: [], mind: null, chips: [], ph: 0, sayTo: 0, H: new THREE.Vector2(), want: 0, idea: 0 }; }
   const say = document.createElement('div'); say.className = 'pet-say dog-say'; say.hidden = true; el.append(say);
-  const mindOf = (d) => (d.mind ||= makeMind({ kind: d.kind, pets: { dog: PETS.dog, cat: d.kind === 'cat' || catOpen() ? PETS.cat : null }, open: catOpen, store }));
+  const mindOf = (d) => (d.mind ||= makeMind({ kind: d.kind, pets: { dog: PETS.dog, cat: d.sp === 'cat' || catOpen() ? PETS.cat : null }, open: catOpen, store }));
 
   // ---------------- открыть и закрыть ----------------
   talk.open = (kind) => {
@@ -78,16 +78,16 @@ export function initPetTalk({ camera, el, panel, PETS, live, gaze, wake, calm, c
     const d = me; d.hold = false; const show = r.show && !r.soft && d.q.INFO[r.show];
     if (show) { showPart(r.show); pose('stand', true); return; } if (r.layer) { showLayer(r.layer); pose('stand', true); return; } if (inside()) outside();
     if (r.act === 'dance') { const w = r.move || []; d.go = setTimeout(() => me === d && dance(d.kind, w), 900); return; }
-    if (r.act === 'play' && d.kind === 'cat') { talk.rest(); hunt(); return; } if (r.act === 'outside') outside();
-    if (r.act === 'sniff') tsk(4, 0.15); if (r.act === 'voice') voice(2); if (r.act === 'purr') d.kind === 'cat' ? purr() : pant(); if (r.act === 'pet') { d.happy = performance.now() + 4000; d.kind === 'cat' ? purr() : pant(); } if (r.act === 'treat') chime('treat');
+    if (r.act === 'play' && d.sp === 'cat') { talk.rest(); hunt(); return; } if (r.act === 'outside') outside();
+    if (r.act === 'sniff') tsk(4, 0.15); if (r.act === 'voice') voice(2); if (r.act === 'purr') d.sp === 'cat' ? purr() : pant(); if (r.act === 'pet') { d.happy = performance.now() + 4000; d.sp === 'cat' ? purr() : pant(); } if (r.act === 'treat') chime('treat');
     if (r.voice) voice(r.voice); if (r.ok !== undefined) chime(r.ok ? 'found' : 'treat'); if (r.pose === 'happy') d.happy = performance.now() + 2200; if (r.pose) pose(r.pose); else if (d.act && d.act.id === 'tilt') pose('look');
   }
   talk.rest = () => { if (!me) return; me.act = null; me.free = true; if (me.q.pet) { dropPose(me.q.pet); me.q.pet.group.position.set(0, 0, me.q.z); } };
   // погладили на сцене
-  talk.stroke = () => { if (!me) return; me.mind.act('pet'); me.mind.asleep = false; me.happy = performance.now() + 4000; me.kind === 'cat' ? purr() : pant(); think(me.kind === 'cat' ? 'Мур‑р‑р' : 'Приятно!'); pose('happy'); bars(); };
+  talk.stroke = () => { if (!me) return; me.mind.act('pet'); me.mind.asleep = false; me.happy = performance.now() + 4000; me.sp === 'cat' ? purr() : pant(); think(me.sp === 'cat' ? 'Мур‑р‑р' : 'Приятно!'); pose('happy'); bars(); };
 
   // ---------------- окно ----------------
-  const nick = (k) => (k === 'dog' ? 'Пульс' : 'Снежинка');
+  const nick = (k) => PETS[k].who;
   function push(m) { const d = me; d.log.push(m); if (d.log.length > 60) d.log.shift(); const c = panel.querySelector('.pt-log'); if (c) { c.append(bubble(m)); while (c.children.length > 60) c.firstChild.remove(); } }
   function bubble(m) {
     const p = document.createElement('div'); p.className = `msg ${m.who === 'me' ? 'me' : 'him'}${m.serious ? ' serious' : ''}`; if (m.who !== 'me') { const b = document.createElement('b'); b.textContent = nick(m.who); p.append(b); } p.append(m.text); // только текст: разметку из сообщения не вставляем
@@ -108,7 +108,7 @@ export function initPetTalk({ camera, el, panel, PETS, live, gaze, wake, calm, c
   talk.bind = () => {
     if (!me) return; const c = panel.querySelector('.pt-log'); if (!c) return; me.log.forEach((m) => c.append(bubble(m))); const f = panel.querySelector('.pt-form'), i = f.querySelector('input');
     i.value = me.draft || ''; i.oninput = () => { if (me) me.draft = i.value; }; f.onsubmit = (e) => { e.preventDefault(); const t = i.value; if (me.wait) return; i.value = me.draft = ''; send(t); };
-    panel.querySelector('[data-forget]').onclick = () => { const d = me; d.mind.wipe(); d.log = [{ who: d.kind, text: d.kind === 'dog' ? 'Готово: я всё забыл. Познакомимся заново?' : 'Готово: я всё забыла. Кто вы, приятный незнакомец?' }]; d.chips = d.mind.hello().chips; c.textContent = ''; c.append(bubble(d.log[0])); draw(); };
+    panel.querySelector('[data-forget]').onclick = () => { const d = me; d.mind.wipe(); d.log = [{ who: d.kind, text: d.kind !== 'cat' ? 'Готово: я всё забыл. Познакомимся заново?' : 'Готово: я всё забыла. Кто вы, приятный незнакомец?' }]; d.chips = d.mind.hello().chips; c.textContent = ''; c.append(bubble(d.log[0])); draw(); };
     draw();
   };
 
