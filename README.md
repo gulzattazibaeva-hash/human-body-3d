@@ -6,6 +6,7 @@ Peel back the layers, play detective with a dog named Pulse, then watch him brea
 <p align="center">
   <a href="https://gulzattazibaeva-hash.github.io/human-body-3d/en/"><b>▶ Open the live site</b></a> ·
   <a href="https://github.com/gulzattazibaeva-hash/human-body-3d/releases">Windows and Android apps</a> ·
+  <a href="#iphone-and-ipad">iPhone</a> ·
   <a href="README.ru.md">Описание на русском</a>
 </p>
 
@@ -14,6 +15,14 @@ Peel back the layers, play detective with a dog named Pulse, then watch him brea
 </p>
 
 > The site works in English and Russian. The **RU / EN** button at the top switches the language.
+
+## iPhone and iPad
+
+1. Open [the site](https://gulzattazibaeva-hash.github.io/human-body-3d/en/) in Safari.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open the new icon once while online and wait for the word "Saved". After that the app works offline and full screen.
+
+There is no App Store download: the app is installed straight from the site.
 
 ## What you can do
 

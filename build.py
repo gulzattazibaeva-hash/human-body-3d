@@ -39,7 +39,7 @@ imports = {
     'three/addons/controls/OrbitControls.js': data_url(read('vendor/three/OrbitControls.js')),
     'three/addons/utils/BufferGeometryUtils.js': data_url(read('vendor/three/BufferGeometryUtils.js')),
 }
-MODULES = ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'early.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'petpose.js', 'cat.js', 'dog.js', 'specs.js', 'petmoves.js', 'petfx.js', 'petstage.js', 'petmind.js', 'pettalk.js', 'zoo.js', 'game.js']
+MODULES = ['geometry.js', 'data.js', 'face.js', 'fit.js', 'sculpt.js', 'woman.js', 'look.js', 'perf.js', 'sound.js', 'body.js', 'quiz.js', 'age.js', 'diseases.js', 'training.js', 'jobs.js', 'regalia.js', 'gear.js', 'effects.js', 'air.js', 'pose.js', 'early.js', 'iphone.js', 'moves.js', 'music.js', 'dances.js', 'extra.js', 'heroes.js', 'lab.js', 'settings.js', 'petpose.js', 'cat.js', 'dog.js', 'specs.js', 'petmoves.js', 'petfx.js', 'petstage.js', 'petmind.js', 'pettalk.js', 'zoo.js', 'game.js']
 
 def build(out, js=lambda code, name: code, html=lambda page: page, style=lambda css: css):
     """Собирает страницу в файл out; js, html и style — перевод (для русской страницы их нет)."""
@@ -69,7 +69,7 @@ build('en/index.html', *lang.english())
 #  встроенный модуль: каждый файл обёрнут в функцию, чтобы имена не конфликтовали.
 # ---------------------------------------------------------------------------
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'sound', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'early', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'petpose', 'cat', 'dog', 'specs', 'petmoves', 'petfx', 'petstage', 'petmind', 'pettalk', 'zoo', 'game', 'main']
+order = ['geometry', 'data', 'face', 'fit', 'sculpt', 'woman', 'look', 'perf', 'sound', 'body', 'quiz', 'age', 'diseases', 'training', 'jobs', 'regalia', 'gear', 'effects', 'air', 'pose', 'early', 'iphone', 'moves', 'music', 'dances', 'extra', 'heroes', 'lab', 'settings', 'petpose', 'cat', 'dog', 'specs', 'petmoves', 'petfx', 'petstage', 'petmind', 'pettalk', 'zoo', 'game', 'main']
 three_named = {}            # источник -> набор имён
 blocks = []
 for name in order:

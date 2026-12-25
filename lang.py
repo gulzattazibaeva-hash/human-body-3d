@@ -105,7 +105,7 @@ def translate_css(css, words, lost):
 SITE = 'https://gulzattazibaeva-hash.github.io/human-body-3d/'
 PAGE = [('<html lang="ru">', '<html lang="en">'), (f'property="og:url" content="{SITE}"', f'property="og:url" content="{SITE}en/"'),
         (f'href="en/index.html" data-web="{SITE}en/" lang="en" hreflang="en"', 'href="../index.html" lang="ru" hreflang="ru"'),
-        ('English version', 'Русская версия'), ('>EN</a>', '>RU</a>')]
+        ('English version', 'Русская версия'), ('>EN</a>', '>RU</a>'), ('href="app/', 'href="../app/')]
 CODE = {'age.js': [('if (d === 1 && h !== 11)', 'if (n === 1)')]}  # 21 год, но 21 years
 
 def english():

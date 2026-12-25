@@ -10,6 +10,7 @@ import { initLab } from './lab.js';
 import { initPose } from './pose.js';
 import { initLook, initStudio, restOfTextures } from './look.js';
 import { warmShaders } from './early.js';
+import { initIphone, onApple } from './iphone.js';
 import { initPerf, initLimiter, settings, saveSettings, wantAA } from './perf.js';
 import { initSettings } from './settings.js';
 import { initZoo } from './zoo.js';
@@ -173,6 +174,7 @@ function start() {
 }
 controls.enabled = false;
 $('#introStart').onclick = start;
+initIphone((msg) => toast(msg));
 
 // ---------------- другой язык: соседняя страница; если этот файл скачан один, без неё — сайт в интернете ----------------
 document.querySelectorAll('.to-lang').forEach((a) => (a.onclick = (e) => {
@@ -756,7 +758,9 @@ function photo() {
   x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
   x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
   cv.toBlob((b) => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `human-body-lab-${title.replace(/[^\p{L}\d]+/gu, '-')}.png`;
+    const name = `human-body-lab-${title.replace(/[^\p{L}\d]+/gu, '-')}.png`, file = new File([b], name, { type: 'image/png' });
+    if (onApple && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; } // на iPhone: «Сохранить изображение» или отправить
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('Фото сохранено в «Загрузки».');
   });

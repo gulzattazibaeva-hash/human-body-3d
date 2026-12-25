@@ -1,0 +1,70 @@
+# Проверка сайта на виртуальном iPhone (симулятор Apple на серверах GitHub).
+# Запускается вручную: Actions → «Проверка на iPhone» → Run workflow. Снимки экрана лежат в результатах запуска.
+name: Проверка на iPhone
+
+on:
+  workflow_dispatch:
+
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Запустить iPhone и открыть сайт
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl list devices | grep "$ID"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          SITE=https://gulzattazibaeva-hash.github.io/human-body-3d/
+          xcrun simctl openurl "$ID" "$SITE"
+          sleep 90
+          xcrun simctl io "$ID" screenshot 1-intro.png
+          xcrun simctl openurl "$ID" "${SITE}en/#go"
+          sleep 90
+          xcrun simctl io "$ID" screenshot 2-atlas-en.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: '*.png'
+
+  # тот же движок, что в Safari: нажатия, переходы и ошибки на странице
+  webkit:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Пройти по сайту
+        run: |
+          npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install webkit
+          cat > check.mjs <<'EOF'
+          import { webkit, devices } from 'playwright';
+          const site = 'https://gulzattazibaeva-hash.github.io/human-body-3d/', errors = [];
+          const browser = await webkit.launch(), page = await (await browser.newContext({ ...devices['iPhone 15'], locale: 'ru-RU' })).newPage();
+          page.on('pageerror', (e) => errors.push(String(e)));
+          await page.goto(site);
+          await page.waitForSelector('#loading.done', { state: 'attached', timeout: 180000 });
+          await page.waitForTimeout(3000);
+          await page.screenshot({ path: 'w1-intro.png' });
+          await page.tap('#getApp'); await page.waitForTimeout(700);
+          await page.screenshot({ path: 'w2-guide.png' });
+          await page.tap('.get-app .intro-go');
+          await page.tap('#introStart'); await page.waitForTimeout(2500);
+          if (await page.$('.hello [data-close]')) await page.tap('.hello [data-close]');
+          await page.waitForTimeout(1500);
+          await page.screenshot({ path: 'w3-atlas.png' });
+          await page.tap('[data-view=game]'); await page.waitForTimeout(3000);
+          await page.tap('[data-tommy]'); await page.waitForTimeout(15000);
+          await page.screenshot({ path: 'w4-tommy.png' });
+          console.log('Ошибки на странице:', errors.length ? errors : 'нет');
+          await browser.close();
+          if (errors.length) process.exit(1);
+          EOF
+          node check.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit
+          path: 'w*.png'
