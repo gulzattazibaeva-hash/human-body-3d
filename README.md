@@ -32,6 +32,8 @@ Peel back the layers, play detective with a dog named Pulse, then watch him brea
 </tr>
 </table>
 
+**Talk to Pulse.** He answers questions about the body, follows commands, remembers your chat and quizzes you. It is a small program inside the page, not a large language model, so nothing you type leaves your browser.
+
 There is also an X-ray lens, a quiz, a photo button and a hidden secret. The secret is up to you to find.
 
 ## How it is made

@@ -135,7 +135,7 @@ function build() {
     buildUI();
     setupAge();
     lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
-    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), setSnow: (on) => extras.setSnow(on), catOpen: () => settings.dev || !!diary.cat, light: (c, k) => { mood = c && { c: new THREE.Color(c), k }; wake(1500); } });
+    zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), openAtlas: (id) => { switchView('atlas'); select(id); }, openIll: (id) => { switchView('lab'); lab.open(id); }, setSnow: (on) => extras.setSnow(on), catOpen: () => settings.dev || !!diary.cat, light: (c, k) => { mood = c && { c: new THREE.Color(c), k }; wake(1500); } });
     game = initGame({ scene, camera, controls, stage, panel: $('#gameInfo'), atlas: $('#atlas'), esc, structures, state, body, zoo, toast, wake, applyLayers, flyTo, focusOn, pick, cast, setHighlight, portrait, setSex, getSex: () => ager.fem, setAge: (a, o) => { if (a !== null) setAge(a, o); return ager.age; }, switchView, openAtlas: (id) => { switchView('atlas'); select(id); } });
     perf.onResize = onResize;
     perf.onLevel = (L) => zoo.setLevel(L);
@@ -1050,7 +1050,7 @@ function onDev(on) {
   if (!on) setSex(false);
   document.body.classList.toggle('dev', on);
   if (!on && zoo.active) switchView('atlas');
-  if (!on) { zoo.floor(false); zoo.choose('dog'); }
+  if (!on) { zoo.floor(false); zoo.talk(false); zoo.choose('dog'); }
   lab.setDev(on);
 }
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => switchView(b.dataset.view)));

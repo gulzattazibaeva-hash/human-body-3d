@@ -4432,3 +4432,378 @@ FPS — сколько кадров в секунду рисует устрой�
 Известно точно	Known for certain
 # ---- style.css
 Пульс:	Pulse:
+# ---- petmind.js, pettalk.js
+Рад видеть снова.	Good to see you again.
+Рада видеть снова.	Good to see you again.
+В прошлый раз мы говорили на тему «	Last time we talked about “
+». Продолжим?	”. Shall we go on?
+Не уверен, что правильно понял. Может быть, вы об этом?	I am not sure I understood. Did you mean this?
+Не уверена, что правильно поняла. Может быть, вы об этом?	I am not sure I understood. Did you mean this?
+», и я кое‑что	”, and I
+petmind.js|из	of
+Поговорить с Пульсом	Talk to Pulse
+Он отвечает на вопросы о теле и слушается команд	He answers questions about the body and follows commands
+а и но в во на с со к по о об про у за из от до для ли же бы не ну вот это этот эта эти то так там тут как какой какая какое какие какую что чего чем такое кто где куда зачем почему отчего когда сколько расскажи расскажите скажи скажите покажи покажите объясни знаешь знаете мне меня мой моя мы нас я ты тебя тебе твой твоя твои твое вы вас ваш он она оно они его ее их есть быть бывает нужен нужна нужно нужны делает делают делать работает работают устроен устроена устроены находится находятся можно пожалуйста еще очень просто все всё весь у нас интересно хочу узнать человек человека люди людей собака собаки собаку собак пес пса кошка кошки кошку кошек кот кота животных собаке собакой собакам кошке кошкой кошкам нельзя человеке человеку ребенок ребенка ребенке взрослого взрослый	a an the and but or if in on at with to of for from by about is are was be been am do does did it its he she they them his her this that these those there here so as just only very really please tell show explain what which who where when why how much many can could would should will shall you your yours i me my mine we our us have has had need needs know want like get gets make makes work works exist located people person human humans man woman dog dogs doggy puppy cat cats kitty kitten animal animals not dont adult child kids all some any also too long often
+иями ями ами ого его ому ему ыми ими ией иям иях ов ев ей ой ый ий ая яя ое ее ые ие ую юю ам ям ах ях ом ем ет ит ут ют ат ят ть ся сь а я о е и ы у ю ь й	ing es ed s e
+шерсть мех кожа линька	fur coat skin hair shedding
+глаза глаз зрение видеть видишь видит зрачок цвета	eyes eye sight vision see seeing pupil colors colours
+нос нюх нюхать нюхаешь запах обоняние	nose smell smells smelling sniff scent
+язык лизать	tongue lick
+усы вибриссы	whiskers whisker
+зубы зуб клык клыки кусать	teeth tooth fangs bite
+хвост	tail
+когти коготь	claws claw nails
+лапа лапы пальцы	paw paws toes fingers
+челюсть	jaw
+сердце сердечко бьется стучит	heart heartbeat beat beating
+легкие легкое дышать дышишь дыхание вдох воздух	lungs lung breathe breathing breath air
+мозг мозги думать память	brain brains think memory mind
+желудок переваривать еда	stomach belly tummy digest food
+кишечник кишки	intestine intestines bowel gut
+почки почка	kidney kidneys
+печень	liver
+мочевой пузырь	bladder urine
+трахея бронхи	trachea windpipe bronchi
+позвоночник позвонки шея	spine backbone vertebrae neck
+аорта	aorta
+скелет кости кость	skeleton bones bone
+Скелет держит тело и защищает органы.	The skeleton holds the body up and protects the organs.
+Вот мой скелет.	Here is my skeleton.
+мышцы мышца мускулы	muscles muscle
+Мышцы тянут за кости, и тело двигается. Толкать они не умеют, поэтому почти всегда работают парами.	Muscles pull on bones, and the body moves. They cannot push, so they almost always work in pairs.
+Вот мои мышцы.	Here are my muscles.
+органы внутренности внутри	organs organ inside insides
+Каждый орган делает свою работу, но поодиночке они не справятся.	Every organ does its own job, but none of them can manage alone.
+Вот что у меня внутри.	Here is what I have inside.
+сосуды кровь артерии вены	vessels vessel blood arteries veins
+По артериям кровь бежит от сердца, по венам возвращается обратно.	Arteries carry blood away from the heart, and veins bring it back.
+Вот мои сосуды.	Here are my blood vessels.
+нервы нерв	nerves nerve
+Нервы передают сигналы между мозгом и телом быстрее, чем вы успеваете моргнуть.	Nerves carry signals between the brain and the body faster than you can blink.
+Вот мои нервы.	Here are my nerves.
+пульс удары	pulse rate beats
+вдохов вдох дышать дышишь дыхание	breaths breath breathe breathing
+температура	temperature
+костей кости кость	bones bone
+ребер ребра ребро	ribs rib
+зубов зубы зуб	teeth tooth
+сон спишь спать спит	sleep sleeping asleep
+слышит слышишь звуки слух уши	hear hearing sounds ears ear
+крови литров кровь	blood liters litres
+У взрослого человека около 5 литров крови. Точнее, примерно 7% веса тела.	An adult has about 5 liters of blood. More precisely, about 7% of body weight.
+кровь красная красного цвета	blood red color colour
+Кровь красная из‑за гемоглобина. В нём есть железо, и он переносит кислород.	Blood is red because of hemoglobin. It contains iron and carries oxygen.
+чихаю чихает чихаем чихание чихать	sneeze sneezing sneezes
+Чихание выдувает из носа пыль и микробы. Это защитный рефлекс, а прикрываться лучше локтем.	A sneeze blows dust and germs out of the nose. It is a protective reflex, and it is best to cover it with your elbow.
+кашляю кашляет кашель кашлять кашляем	cough coughing coughs
+Кашель очищает дыхательные пути: воздух вылетает быстро и уносит лишнее. Если кашель не проходит, нужен врач.	A cough clears the airways: air rushes out fast and carries away what should not be there. If a cough does not go away, see a doctor.
+икаю икает икота икать икаем	hiccup hiccups hiccuping
+Икота — это резкое сокращение диафрагмы. Голосовая щель захлопывается, и получается «ик». Обычно всё проходит само.	A hiccup is a sudden squeeze of the diaphragm. The vocal cords snap shut, and you hear “hic”. It usually goes away on its own.
+зеваю зевает зевота зевать зеваем	yawn yawning yawns
+Точной причины зевоты учёные пока не знают. Возможно, она помогает взбодриться. И она заразна: сейчас вы тоже зевнёте.	Scientists do not know exactly why we yawn. It may help us perk up. And it is catching: you will probably yawn now too.
+урчит бурчит живот желудок	rumble rumbles growl growls stomach belly tummy
+Живот урчит, когда желудок и кишечник сжимаются и перемешивают воздух с жидкостью. На пустой желудок это слышнее.	Your belly rumbles when the stomach and intestines squeeze and mix air with fluid. It is louder when the stomach is empty.
+краснеем краснею краснеет лицо щеки стыдно	blush blushing cheeks face embarrassed
+От волнения сосуды лица расширяются, крови в коже становится больше, и щёки краснеют.	When you are nervous, blood vessels in the face widen, more blood flows through the skin, and the cheeks turn red.
+плачу плачет слезы плачем плакать	cry crying tears tear
+Слёзы смачивают и очищают глаза. А от сильных чувств мозг даёт команду слёзным железам работать сильнее.	Tears wet and clean the eyes. And when feelings are strong, the brain tells the tear glands to work harder.
+сны снятся сон снится	dream dreams dreaming
+Сны чаще всего яркие в быстрой фазе сна. Мозг в это время очень активен, а мышцы почти выключены.	The most vivid dreams usually come in REM sleep. The brain is very active then, while the muscles are almost switched off.
+мурашки мурашек дрожу дрожим холодно	goosebumps shiver shivering cold
+От холода или испуга маленькие мышцы поднимают волоски на коже. У зверей так распушается шерсть.	When you are cold or scared, tiny muscles lift the hairs on your skin. In animals this fluffs up the fur.
+спать нужно высыпаться сон полезен	sleep enough healthy important
+Во сне мозг закрепляет память, а тело растёт и восстанавливается. Школьникам обычно нужно 9–11 часов сна.	During sleep the brain stores memories, and the body grows and repairs itself. School-age children usually need 9–11 hours of sleep.
+расти растут растем рост вырасти	grow growing grows height taller
+Кости детей растут за счёт хрящевых зон у концов. Помогают сон, еда и движение, а у взрослых эти зоны закрываются.	Children’s bones grow at zones of cartilage near their ends. Sleep, food and movement help, and in adults these zones close.
+мозжечок равновесие	cerebellum balance
+Мозжечок лежит в затылке под большими полушариями. Он отвечает за равновесие и точность движений.	The cerebellum sits at the back of the head, under the two halves of the brain. It handles balance and precise movements.
+вода воды пить пью	water drink drinking
+Больше половины веса взрослого человека — вода. Она нужна крови, коже и каждой клетке.	More than half of an adult’s weight is water. Blood, skin and every cell need it.
+клеток клетка клетки	cells cell
+В теле взрослого человека примерно 30–37 триллионов клеток, и большинство из них — клетки крови.	An adult body has roughly 30–37 trillion cells, and most of them are blood cells.
+мокрый влажный нос холодный	wet cold nose
+Влажный нос лучше ловит запахи: их частички прилипают к тонкому слою слизи.	A wet nose catches smells better: scent particles stick to the thin layer of mucus.
+траву трава жует ест едят	grass graze eat eats chew
+Собаки иногда едят траву, и чаще всего это обычное поведение. Если пса при этом часто тошнит, нужен ветеринар.	Dogs sometimes eat grass, and most often it is normal behavior. If the dog also vomits often, see a vet.
+рвет рвота тошнит вялая вялый хромает заболела заболел болеет	vomit vomiting vomits sick ill limping weak
+Если собака тяжело дышит, не встаёт, не ест больше суток или её много раз тошнит, звоните ветеринару. Лечить самим и давать человеческие таблетки нельзя.	If a dog breathes heavily, does not get up, has not eaten for more than a day or vomits many times, call a vet. Do not treat it yourself or give it human medicine.
+Если кошка тяжело дышит, не ест больше суток, прячется или не может сходить в туалет, звоните ветеринару. Лечить самим и давать человеческие таблетки нельзя.	If a cat breathes heavily, has not eaten for more than a day, hides or cannot use the litter box, call a vet. Do not treat it yourself or give it human medicine.
+молоко молока сливки	milk cream
+Многие взрослые кошки плохо переваривают молоко, и у них болит живот. Лучше чистая вода.	Many adult cats digest milk badly and get a tummy ache. Clean water is better.
+вылизывается умывается моется лижет	lick licking wash washing groom grooming
+Язык кошки покрыт жёсткими крючками, как расчёска. Им она чистит и распутывает шерсть.	A cat’s tongue is covered with stiff little hooks, like a comb. The cat uses it to clean and untangle its fur.
+где, находится, расположен, расположена, расположены	where, located, location, position
+размер, размером, большой, большое, большая, весит, вес, масса, длина, длинный	how big, how large, how heavy, how long, size, big, large, weigh, weight, length
+как работает, как работают, как устроен, как устроена, как устроено, как устроены, как действует	how does, how do, how it works, how they work, works, structure
+если болеет, сломается, сломать, перестанет, откажет, что будет если, вредно	if it fails, fail, fails, broken, breaks, stops working, what happens if, harmful, damaged
+как лечить, лечение, лечить, вылечить, что делать, как помочь	how to treat, treatment, treat, cure, what to do, how to help
+факт, факты, интересное, интересного, удиви	fact, facts, interesting, surprise
+сколько, как часто, какая, какой	how many, how much, how often, how long, what is your, whats your, number
+человек, человека, человеку, у людей, люди, людей, у меня, у нас, мое, мой, моя, мои	human, humans, people, person, my, our, we
+у тебя, твой, твоя, твое, твои, твоего, ты, тебе	you, your, yours
+собака, собаки, собаку, собаке, собак, пес, пса, псу, щенок, щенка	dog, dogs, puppy, puppies, doggy
+кошка, кошки, кошку, кошке, кошек, кот, кота, коту, котенок, котенка, снежинка, снежинки, снежинку	cat, cats, kitty, kitten, kittens, snowflake
+покажи, покажите, показать, где, хочу увидеть, посмотреть	show, where, see, look at
+хочу умереть, не хочу жить, покончить с собой, убить себя, самоубийство, порезать себя, причинить себе боль, причинить себе вред, меня бьют, меня обижают дома	want to die, kill myself, killing myself, end my life, dont want to live, do not want to live, suicide, suicidal, hurt myself, cut myself, harm myself, self harm, hits me, beats me, abuse me
+болит, больно, мне плохо, плохо себя чувствую, задыхаюсь, трудно дышать, не могу дышать, теряет сознание, потерял сознание, потеряла сознание, упал в обморок, сильно ударился, сильно ударилась, скорая, скорую, отравился, отравилась, вызвать врача	hurts, hurt, pain, painful, ache, aches, feel bad, feel sick, i am sick, im sick, cant breathe, cannot breathe, hard to breathe, choking, fainted, unconscious, passed out, bleeding, poisoned, ambulance, call a doctor, emergency
+сидеть, сядь, садись, присядь	sit, sit down, take a seat
+Сижу. Ровно, как в школе.	Sitting. Straight, like at school.
+Есть сидеть!	Yes, sitting!
+Сажусь. Потому что сама так решила.	I am sitting down. Only because I decided to.
+Хвост вокруг лап. Красиво?	Tail around the paws. Pretty?
+лежать, ляг, ложись, приляг	lie down, lie, lay down, down
+Лежу. Удобный пол.	Lying down. Comfy floor.
+Есть лежать!	Yes, lying down!
+Лежать я люблю больше всего.	Lying down is my favorite thing.
+Прилегла. Можно и надолго.	Lying down. This may take a while.
+лапу, дай лапу, дай лапку, лапку, дай пять, поздоровайся, пожми лапу	paw, give paw, give me your paw, high five, shake, shake hands, give me five
+Держите! Приятно познакомиться.	Here you go! Nice to meet you.
+Вот лапа. На ней четыре рабочих пальца и пятый повыше.	Here is my paw. It has four working toes and a fifth one higher up.
+Даю лапу. Когти спрятаны.	Here is my paw. Claws are put away.
+Только потому, что это вы.	Only because it is you.
+кружись, покружись, крутись, повернись, вокруг себя, лови хвост, поймай хвост	spin, turn around, spin around, twirl, chase your tail, catch your tail
+Кручусь! Хвост почти пойман!	Spinning! I almost caught my tail!
+Один оборот. Изящный.	One turn. An elegant one.
+прыгай, прыгни, прыжок, подпрыгни, скачи	jump, jump up, hop, leap
+Оп! Видели?	Hop! Did you see that?
+Прыжок! Главный мотор — мышцы бедра.	A jump! The main engine is the thigh muscles.
+служи, служить, встань, встань на лапы, на задние лапы, попроси, стой на задних	beg, stand on your hind legs, hind legs, stand on two legs
+Служу! Равновесие держат внутреннее ухо и мозжечок.	Begging! The inner ear and the cerebellum keep my balance.
+Столбиком. Так лучше видно.	Standing tall. The view is better.
+спи, спать, поспи, усни, засыпай, спокойной ночи, отдохни	sleep, go to sleep, take a nap, nap, good night, rest
+Хр‑р… Разбудите, если найдёте кость.	Zzz… Wake me if you find a bone.
+Мур… Кошки спят по 12–16 часов. Мне ещё много.	Purr… Cats sleep 12–16 hours a day. I still have a lot to do.
+проснись, просыпайся, вставай, подъем, стоять, встать	wake up, get up, stand up, stand
+Я не спал! Я думал.	I was not asleep! I was thinking.
+Уже встаю. Почти.	Getting up. Almost.
+потянись, разомнись, зарядка, разминка	stretch, warm up, exercise
+Потягушки! Мышцы спины довольны.	Streeetch! My back muscles are happy.
+Тянусь. Спина у меня гнётся, как пружина.	Stretching. My back bends like a spring.
+голос, гавкни, полай, гав, гав гав, мяукни, мяу, скажи мяу, скажи гав	speak, bark, woof, woof woof, meow, say meow, say woof
+Гав! Звук рождается в гортани, как и ваш голос.	Woof! The sound is made in the larynx, just like your voice.
+Мяу! Взрослые кошки мяукают в основном людям, а не друг другу.	Meow! Adult cats meow mostly to people, not to each other.
+мурлыкай, помурлыкай, мурчи, помурчи, мур, мурр	purr, purr for me, purr please
+Мурлыкать я не умею. Зато умею часто дышать от радости!	I cannot purr. But I can pant with joy!
+Мур‑р‑р… Гортань дрожит около 25 раз в секунду.	Purrr… My larynx vibrates about 25 times a second.
+погладить, глажу, погладил, погладила, чешу, почесать, почешу, обнять, обнимаю	pet, pet you, petting you, stroke, scratch, hug, hug you, cuddle
+Как приятно! Ещё за ухом, пожалуйста.	That feels great! Behind the ear too, please.
+Мур. Гладьте по шерсти, а не против.	Purr. Stroke with the fur, not against it.
+на вкусняшку, вкусняшка, вкусняшку, лакомство, угощайся, держи косточку, косточка, на косточку, хочешь есть, хочешь кушать, ешь, кушай	treat for you, here is a treat, have a treat, snack, have a snack, bone for you, here is a bone, are you hungry, eat, yummy
+Хрум! Спасибо. Сил прибавилось.	Crunch! Thank you. I feel stronger.
+Ням. Приемлемо. Можно добавки?	Yum. Acceptable. May I have more?
+нюхай, понюхай, ищи, след, апорт	sniff, smell this, search, seek, fetch
+Нюхаю… Пахнет любопытством!	Sniffing… It smells like curiosity!
+Нюхаю воздух. Всё под контролем.	Sniffing the air. Everything is under control.
+играть, поиграем, давай играть, поиграй, поймай снежинку, давай поиграем	play, lets play, play with me, catch the snowflake, want to play
+Играем! Я ношусь, вы смеётесь.	Playing! I run around, you laugh.
+Охота начинается…	The hunt begins…
+обычный вид, снаружи, покажи шерсть, покажись, вернись, закрой, убери скелет, убери органы	normal view, outside, show fur, come back, go back, close, hide skeleton, hide organs
+Снова при полном параде.	Back in full dress.
+Шерсть на месте. Так красивее.	Fur back on. Much prettier.
+танцуй, станцуй, потанцуй, танец, танцевать, потанцуем	dance, dance with me, lets dance, dancing
+Музыку! Бегу на танцпол.	Music, please! Running to the dance floor.
+Танцпол? С удовольствием.	The dance floor? With pleasure.
+загадай, загадка, загадку, загадай загадку, вопрос, задай вопрос, загадай вопрос, викторина, проверь меня, спроси меня, еще вопрос	ask me, ask me a question, question, another question, riddle, quiz, quiz me, test me, trivia
+привет, здравствуй, здравствуйте, приветик, добрый день, доброе утро, добрый вечер, салам, хай	hi, hello, hey, hey there, hi there, good morning, good afternoon, good evening
+пока, до свидания, до встречи, мне пора	bye, goodbye, see you, see you later, have to go
+Пока! Буду ждать у двери.	Bye! I will wait by the door.
+До встречи. Я сделаю вид, что не скучаю.	See you. I will pretend I do not miss you.
+спасибо, благодарю, спасибо большое	thanks, thank you, thank you very much, enough thanks
+Пожалуйста! Хвост виляет сам.	You are welcome! My tail wags by itself.
+Пожалуйста. Моргаю вам медленно: это «доверяю».	You are welcome. I blink at you slowly: it means “I trust you”.
+как дела, как ты, как настроение, как поживаешь, что чувствуешь	how are you, how are you doing, how do you feel, how is it going, whats up
+что ты умеешь, что умеешь, помощь, команды, что ты можешь, что можешь, какие команды	what can you do, help, commands, what commands do you know, what do you know
+Знаю команды: «сидеть», «лежать», «дай лапу», «служи», «кружись», «прыгай», «голос», «спи», «танцуй». Ещё отвечаю про тело человека и собаки и загадываю вопросы.	I know these commands: “sit”, “lie down”, “give paw”, “beg”, “spin”, “jump”, “speak”, “sleep”, “dance”. I also answer questions about the human and dog body and ask you quiz questions.
+Знаю команды: «сядь», «ляг», «дай лапу», «кружись», «прыгай», «мурлыкай», «спи», «танцуй», «поиграем». Ещё отвечаю про тело человека и кошки и загадываю вопросы.	I know these commands: “sit”, “lie down”, “give paw”, “spin”, “jump”, “purr”, “sleep”, “dance”, “let’s play”. I also answer questions about the human and cat body and ask you quiz questions.
+кто ты, как тебя зовут, твое имя, представься	who are you, what is your name, whats your name, introduce yourself
+Я Пульс, пёс этой лаборатории. Нюхаю, ищу следы и отвечаю на вопросы о теле.	I am Pulse, the dog of this lab. I sniff, follow trails and answer questions about the body.
+Я Снежинка. Белая, тихая, хожу где хочу. Про тело знаю много.	I am Snowflake. White, quiet, and I go where I like. I know a lot about the body.
+ты робот, ты настоящий, ты настоящая, ты живой, ты живая, ты ии, искусственный интеллект, ты программа, ты бот, ты нейросеть, ты chatgpt	are you a robot, are you real, are you alive, are you an ai, are you ai, artificial intelligence, are you a program, are you a bot, neural network, are you chatgpt
+Я программа, а не настоящий пёс. Ищу ответ в сведениях этого сайта, помню наш разговор и сам выбираю, что делать. Большой нейросети во мне нет, поэтому знаю я не всё.	I am a program, not a real dog. I look for answers in this site’s information, remember our chat and choose what to do myself. There is no big neural network inside me, so I do not know everything.
+Я программа, хоть и пушистая. Ищу ответ в сведениях этого сайта, помню наш разговор и сама решаю, чем заняться. Большой нейросети во мне нет, поэтому знаю я не всё.	I am a program, even if a fluffy one. I look for answers in this site’s information, remember our chat and decide what to do myself. There is no big neural network inside me, so I do not know everything.
+кто тебя создал, кто тебя сделал, кто создал, кто сделал, кто твой хозяин, кто автор	who made you, who created you, who built you, who is your owner, who made this, who is the author
+Этот сайт создал Дияр. И меня вместе с ним.	Diyar made this site. And me along with it.
+сколько тебе лет, твой возраст, когда родился, когда родилась	how old are you, your age, when were you born
+Я появился в декабре 2026 года. По собачьим меркам щенок, по компьютерным уже почти взрослый.	I appeared in December 2026. In dog terms I am a puppy, in computer terms almost grown up.
+Я появилась в декабре 2026 года. Но спрашивать даму о возрасте…	I appeared in December 2026. But asking a lady her age…
+я тебя люблю, люблю тебя, ты хороший, ты хорошая, хороший мальчик, хорошая девочка, молодец, умница, ты классный, ты классная, красавчик, красавица, ты милый, ты милая, ты красивый, ты красивая, красивый, красивая, ты любишь меня, ты лучший, ты лучшая, круто, класс, супер	i love you, love you, good boy, good girl, good dog, good cat, well done, you are cute, you are great, you are nice, you are beautiful, beautiful, cute, do you love me, do you like me, you are the best, cool, awesome, great, wow
+Правда? Хвост сейчас отвалится от счастья!	Really? My tail will fall off from joy!
+И вы мне нравитесь. Очень!	I like you too. A lot!
+Знаю. Но говорите ещё.	I know. But say it again.
+Мур. Вы тоже ничего.	Purr. You are not bad either.
+дурак, дура, ты дурак, тупой, тупая, глупый, глупая, плохой, плохая, ты плохой, ты плохая, ненавижу, уродина, отстань, заткнись	stupid, you are stupid, dumb, idiot, bad dog, bad cat, you are bad, ugly, i hate you, hate you, shut up, go away
+Обидно… Но я не сержусь. Давайте лучше поиграем?	That hurts… But I am not angry. Shall we play instead?
+Я отвернулась. На три секунды.	I have turned away. For three seconds.
+мне грустно, грустно, мне скучно, скучно, мне одиноко, мне страшно, я боюсь, плохое настроение, я устал, я устала	sad, i am sad, im sad, bored, i am bored, im bored, lonely, i am lonely, scared, i am scared, im scared, tired, i am tired, im tired, bad mood
+Я рядом. Можно погладить меня, подышать медленно и рассказать о том, что тревожит, близкому человеку. А я пока сяду рядом.	I am here. You can pet me, breathe slowly and tell someone close to you what is worrying you. I will sit next to you.
+Посижу с вами. Подышите медленно вместе со мной. И расскажите близкому человеку, что тревожит: так легче.	I will sit with you. Breathe slowly along with me. And tell someone close to you what is worrying you: it gets easier.
+расскажи анекдот, анекдот, шутка, шутку, пошути, расскажи шутку, рассмеши	joke, tell me a joke, another joke, make me laugh, something funny
+Почему скелет не пошёл на танцы? Ему не с кем было идти: ни души, ни тела.	Why did the skeleton skip the dance? It had no body to go with.
+Приходит нос к врачу. «На что жалуетесь?» — «Ни на что. Просто бегу».	Why can’t a nose be twelve inches long? Then it would be a foot.
+Что сказало лёгкое другому лёгкому? «Без тебя я задыхаюсь».	What did one lung say to the other? “Without you I can’t breathe.”
+Почему сердце не ходит в отпуск? Боится сбиться с ритма.	Why does the heart never take a holiday? It is afraid to miss a beat.
+секретный код, код, какой код, скажи код, секрет, пароль	secret code, code, what is the code, tell me the code, secret, password
+Тс‑с. Пройдите все следы в игре «По следу» и присмотритесь к льдинкам.	Shh. Finish every trail in the game “On the Trail” and look closely at the ice pieces.
+Вы уже нашли главный секрет. Это я.	You have already found the main secret. It is me.
+кто снежинка, где снежинка, где кошка, ты дружишь с кошкой, ты знаешь снежинку, твоя подруга	who is snowflake, where is snowflake, where is the cat, are you friends with a cat, do you know snowflake, your girlfriend
+Есть у меня одна знакомая. Она любит снег и оставляет маленькие следы. Больше не скажу.	I do know someone. She loves snow and leaves tiny prints. I will say no more.
+Снежинка — это я. Приятно познакомиться.	Snowflake is me. Nice to meet you.
+кто пульс, где пульс, где пес, твой друг, друзья, есть друзья, ты дружишь с собакой	who is pulse, where is pulse, where is the dog, your friend, friends, do you have friends, are you friends with the dog
+Пульс — это я! А друг теперь ещё и вы.	Pulse is me! And now you are my friend too.
+Пульс шумный, но добрый. Мы вместе танцуем вальс.	Pulse is noisy but kind. We waltz together.
+любимая еда, что ты ешь, что любишь есть	favorite food, favourite food, what do you eat, what do you like to eat
+Люблю мясо и хруст. А шоколад, виноград и лук собакам нельзя: это яд.	I love meat and anything crunchy. But chocolate, grapes and onions are poison for dogs.
+Мясо и рыбку. А шоколад, лук и виноград кошкам нельзя: это яд.	Meat and fish. But chocolate, onions and grapes are poison for cats.
+да, ага, давай, хорошо, ок, окей, ладно	yes, yeah, yep, sure, ok, okay, fine, alright
+Гав! Тогда спрашивайте или дайте команду.	Woof! Then ask me something or give me a command.
+Мур. Тогда спрашивайте.	Purr. Then ask away.
+нет, не хочу, не надо	no, nope, no thanks, dont want
+Хорошо. Просто посижу рядом.	All right. I will just sit here with you.
+Как хотите. Я пока умоюсь.	As you wish. I will wash my face.
+меня зовут, мое имя, зови меня	my name is, my names, call me
+как меня зовут, мое имя какое, ты помнишь меня, помнишь меня, кто я	what is my name, whats my name, who am i, do you remember me, remember me
+что ты помнишь, что помнишь, о чем мы говорили, что ты знаешь обо мне	what do you remember, what did we talk about, what do you know about me
+забудь все, забудь меня, забудь, сотри память	forget everything, forget me, forget, erase memory
+еще, еще факт, дальше, подробнее, а еще, расскажи еще, продолжай	more, tell me more, another fact, go on, continue, next, what else
+запомни	remember
+что я просил запомнить, что я просила запомнить, что запомнил, что запомнила, что ты запомнил, что ты запомнила	what did i ask you to remember, what did you memorize, my notes
+и а не как что да нет никак еще мама папа	and but not no yes the a an is it nothing nobody mom dad
+У собаки	In dogs
+У кошки	In cats
+Если что‑то беспокоит вас самих, спросите врача.	If something worries you about yourself, ask a doctor.
+у меня	me
+, у человека	, humans
+Лечение назначает врач.	Only a doctor can prescribe treatment.
+Точный диагноз ставит только врач.	Only a doctor can make an exact diagnosis.
+Смотрите, я подсветил это место у себя.	Look, I lit up that spot on me.
+Смотрите, я подсветила это место у себя.	Look, I lit up that spot on me.
+Точно знаю про человека.	I only have exact facts about humans.
+У меня	In my body
+Это мы уже проходили, попробуйте ещё раз.	We have been here before, try again.
+Гав! Верно!	Woof! Correct!
+Точно! Нюх на знания.	Exactly! You have a nose for knowledge.
+Мур. Верно.	Purr. Correct.
+Правильно. Я не сомневалась.	Right. I never doubted it.
+Почти! Правильный ответ:	Close! The right answer is:
+Не угадали, но это поправимо:	Not quite, but we can fix that:
+Нет. Правильно так:	No. The right answer is:
+Мяу, мимо. Ответ:	Meow, missed. Answer:
+Ещё вопрос	Another question
+Хватит, спасибо	Enough, thanks
+сонный	sleepy
+сонная	sleepy
+счастливый	happy
+счастливая	happy
+грустный	sad
+грустная	sad
+любопытный	curious
+любопытная	curious
+бодрый	lively
+бодрая	lively
+спокойный	calm
+спокойная	calm
+Хочу спать, но для вас потерплю.	I am sleepy, but I will stay up for you.
+Клонит в сон. Впрочем, как всегда.	Feeling sleepy. As always, though.
+Отлично! Хвост виляет сам.	Great! My tail wags by itself.
+Прекрасно. Можно даже погладить.	Wonderful. You may even pet me.
+Грустновато. Погладите?	A bit sad. Will you pet me?
+Так себе. Но вы пришли, уже лучше.	So-so. But you came, and that helps.
+Хорошо! Жду вопросов и вкусняшек.	Good! Waiting for questions and treats.
+Спокойно. Наблюдаю за вами.	Calm. I am watching you.
+Гав	Woof
+Мур	Purr
+Расскажи ещё	Tell me more
+Загадай вопрос	Ask me a question
+Дай лапу	Give paw
+Мурлыкай	Purr
+Что ты умеешь?	What can you do?
+! Я Пульс. Спросите меня про тело, моё или ваше, или дайте команду.	! I am Pulse. Ask me about the body, mine or yours, or give me a command.
+Мяу	Meow
+. Я Снежинка. Спросите меня про тело, моё или ваше, или дайте команду.	. I am Snowflake. Ask me about the body, mine or yours, or give me a command.
+Где у тебя сердце?	Where is your heart?
+Удиви меня	Surprise me
+Кружись	Spin
+Сколько у тебя зубов?	How many teeth do you have?
+Прыгай	Jump
+Покажи скелет	Show your skeleton
+Как дела?	How are you?
+Что такое аллергия?	What is an allergy?
+Танцуй	Dance
+А у тебя?	And you?
+Гав? Я не расслышал.	Woof? I did not catch that.
+Мяу? Я не расслышала.	Meow? I did not catch that.
+Мне важно, чтобы вы были в безопасности. Пожалуйста, прямо сейчас расскажите об этом взрослому, которому доверяете. Если есть опасность, звоните 112. Вы не обязаны справляться в одиночку.	It matters to me that you are safe. Please tell an adult you trust about this right now. If there is danger, call 112 (911 in the US). In the US you can also call or text 988. You do not have to handle this alone.
+Я не врач и не вижу, что случилось. Скажите об этом взрослому и обратитесь к врачу. Если боль сильная, трудно дышать, человек теряет сознание или сильно ударился, сразу звоните 112 или 103.	I am not a doctor, and I cannot see what happened. Tell an adult about it and see a doctor. If the pain is strong, it is hard to breathe, someone passes out or had a bad blow, call 112 right away (911 in the US).
+Что такое грипп?	What is the flu?
+Что такое мигрень?	What is a migraine?
+Готово: я всё забыл. Познакомимся заново?	Done: I forgot everything. Shall we meet again?
+Готово: я всё забыла. Кто вы, приятный незнакомец?	Done: I forgot everything. Who are you, nice stranger?
+Как тебя зовут?	What is your name?
+! Конечно, помню.	! Of course I remember.
+Вы ещё не говорили. Напишите: «Меня зовут…»	You have not told me yet. Type: “My name is…”
+Приятно познакомиться,	Nice to meet you,
+! Я запомнил.	! I will remember.
+. Красивое имя. Я запомнила.	. A beautiful name. I will remember.
+Помню:	I remember:
+Пока ничего. Напишите: «Запомни, что…»	Nothing yet. Type: “Remember that…”
+Записал в собачью память: «	Saved in my dog memory: “
+Запомнила: «	Remembered: “
+Вас зовут	Your name is
+Чаще всего вы спрашивали про:	You ask most often about:
+В вопросах верно	Correct answers:
+Погладили меня раз:	Times you petted me:
+Пока почти ничего. Мы только познакомились!	Almost nothing yet. We have only just met!
+Забудь всё	Forget everything
+На ноль делить нельзя. Это знает даже хвост.	You cannot divide by zero. Even my tail knows that.
+Сейчас пролаю!	I will bark it out!
+Сейчас промяукаю!	I will meow it out!
+Столько пролаять я не успею.	That is too many barks for me.
+! О чём поговорим?	! What shall we talk about?
+Про кошек я знаю мало. Спросите меня про собак или про человека.	I know little about cats. Ask me about dogs or humans.
+Этого я не знаю, честно. Я разбираюсь в теле человека и собаки.	Honestly, I do not know that. I know about the human body and the dog body.
+Наклоняю голову… Не понял. Спросите проще, например: «Зачем нужна печень?»	Tilting my head… I did not understand. Try something simpler, like: “What does the liver do?”
+Не знаю. И не стану делать вид, что знаю. Спросите про тело.	I do not know. And I will not pretend that I do. Ask me about the body.
+Непонятно. Попробуйте так: «Зачем нужны почки?»	Unclear. Try this: “What do kidneys do?”
+Мне любопытно, сколько вы уже запомнили. Загадать вопрос?	I wonder how much you remember by now. Shall I ask you a question?
+Скучно. Проверим, что вы запомнили?	Boring. Shall we check what you remember?
+Нет, спасибо	No, thanks
+Вы спрашивали про «	You asked about “
+вспомнил	remembered something
+вспомнила	remembered something
+А знаете что?	Guess what?
+Кстати.	By the way.
+Что это пахнет?	What is that smell?
+Я слушаю	I am listening
+Погладите?	Pet me?
+Интересно…	Interesting…
+Хвост на месте	Tail still here
+Я всё вижу	I see everything
+Тихо. Хорошо	Quiet. Good
+Наблюдаю	Watching
+Можно погладить	You may pet me
+Мур‑р‑р	Purrr
+Посмотреть в лаборатории	See it in the lab
+Открыть в атласе	Open in the atlas
+Силы	Energy
+Радость	Joy
+Любопытство	Curiosity
+Отвечает программа внутри этой страницы: интернет не нужен, разговор никуда не отправляется. Она знает не всё, может ошибиться и не заменяет врача.	The answers come from a program inside this page: no internet needed, and the chat is not sent anywhere. It does not know everything, can be wrong and does not replace a doctor.
+Стереть память	Erase memory
+думает…	is thinking…
+Ваше сообщение	Your message
+Спросите или дайте команду	Ask or give a command
+Отправить	Send
+Хр‑р…	Zzz…
+Разговор:	Chat:
+Тело	Body
+Поговорить	Talk
+Чат	Chat
+ест едят кушает кормить еда шоколад шоколада виноград лук съела съел	eat ate eats feed food foods chocolate grapes grape onion onions raisins
+Собаке подходит собачий корм. А шоколад, виноград, изюм, лук, чеснок и ксилит для неё ядовиты. Если она съела такое, сразу звоните ветеринару.	Dog food suits a dog best. Chocolate, grapes, raisins, onions, garlic and xylitol are poison for dogs. If a dog ate any of these, call a vet right away.
+Кошке нужен корм с мясом. А шоколад, лук, чеснок и виноград для неё опасны, и лилии тоже. Если она съела такое, сразу звоните ветеринару.	A cat needs food made with meat. Chocolate, onions, garlic and grapes are dangerous for cats, and so are lilies. If a cat ate any of these, call a vet right away.
+не ест, не кушает, не пьет, ничего не ест	not eating, doesnt eat, does not eat, wont eat, will not eat, isnt eating, not drinking, stopped eating
+petmind.js|что	that
+petmind.js|тошнит	vomits
+пожалуйста ка	please the a an
+Столько промяукать мне лень.	That is too many meows. I am too lazy.
+Снежинка — моя подруга. Мы вместе танцуем вальс, и она уверена, что ведёт она.	Snowflake is my friend. We waltz together, and she is sure that she leads.

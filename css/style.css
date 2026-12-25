@@ -770,3 +770,19 @@ body:not(.fem) .only-f { display: none; }
 }
 @media (max-width: 620px) { .pet-dock { gap: 6px; padding-left: 11px; bottom: calc(var(--pz, 0px) + 10px); } .pet-dock .nm { min-width: 84px; margin-right: 2px; } .pet-dock .nm small { display: none; } .pet-dock button { padding: 0 11px; font-size: 13.5px; } .pet-dances button { padding: 8px 9px; gap: 8px; } }
 @media (max-width: 350px) { .zoo-nav { gap: 5px; } .zoo-nav .seg button { padding: 0 4px; font-size: 12.5px; } }
+
+/* ---------- разговор с питомцем ---------- */
+.pt-head { margin-bottom: 12px; } .pt-head b { font-size: 18px; } .pt-mood { margin-left: 6px; color: #ffe3a6; }
+.pt-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; } .pt-bar small { font-size: 12px; color: var(--muted); }
+.pt-bar i { display: block; height: 5px; margin-top: 3px; border-radius: 5px; background: #333b47; overflow: hidden; } .pt-bar u { display: block; height: 100%; border-radius: 5px; background: var(--c); transition: width .6s; }
+.pt-log .msg { font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; } .pt-log .msg.serious { background: #3a2a1d; box-shadow: inset 0 0 0 1px #c08a36; }
+.pt-link { display: block; margin-top: 8px; min-height: 36px; padding: 0 12px; border: 1px solid #3b8bb5; border-radius: 10px; background: none; color: #cfeaf8; font: 600 13px var(--font); cursor: pointer; } .pt-link:hover { background: rgba(79, 195, 247, .12); }
+#zooInfo .pt-wait { margin: 8px 0 0 12px; font-size: 13px; color: var(--muted); } .pt-wait[hidden] { display: none; }
+.pt-chips button { min-height: 38px; font-size: 13.5px; }
+#zooInfo .pt-note { margin: 0 0 12px; font-size: 12px; line-height: 1.4; color: var(--muted); } .pt-note button { padding: 0; border: 0; background: none; color: #8fd3f5; font: inherit; text-decoration: underline; cursor: pointer; }
+.pt-form { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 0 12px; background: linear-gradient(transparent, var(--panel-solid) 10px); }
+.pt-form input { flex: 1 1 auto; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 12px; background: #1f232a; color: var(--text); font: 16px var(--font); }
+.pt-form input:focus-visible, .pt-link:focus-visible, .pt-chips button:focus-visible, .pt-note button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pt-form .btn { flex: none; width: 50px; height: 46px; margin: 0; padding: 0; display: grid; place-items: center; } .pt-form svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.talk-btn { border-color: #3b8bb5; }
+@media (max-width: 900px) { .pt-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; } .pt-chips button { flex: none; } .pt-form { padding: 8px 0 10px; } }

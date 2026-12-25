@@ -9,6 +9,9 @@ import { DOG, DOG_INFO, DOG_TABLE, DOG_ASK } from './dog.js';
 import { bark, pant, purr, meow, tsk, chime } from './sound.js';
 import { makeSpecs, DEFAULT } from './specs.js';
 import { initPetStage } from './petstage.js';
+import { initPetTalk } from './pettalk.js';
+import { DANCES } from './petmoves.js';
+import { stem, words } from './petmind.js';
 import { settings } from './perf.js';
 
 const LAYERS = [['fur', 'Шерсть', '#c99a62'], ['muscles', 'Мышцы', '#c0392b'], ['skeleton', 'Скелет', '#e8dcc2'], ['organs', 'Органы', '#e6805a'], ['vessels', 'Сосуды', '#e53950'], ['nerves', 'Нервы', '#f2cf4a']];
@@ -96,10 +99,10 @@ const PETS = {
   dog: { S: DOG, INFO: DOG_INFO, TABLE: DOG_TABLE, ASK: DOG_ASK, name: 'Собака', nick: 'Пёс Пульс', whole: 'Вся собака', ask: 'Спросите про собаку', of: 'собаки', z: 0, hr: 95, rr: 22, wag: [0.1, 5.2, 0.02], y: 0.47, d: 1.13, up: [[0, 0.93, 0.53], [0, 0.93, -0.74], [0, 0.7, 0]], dn: [[0.07, 0, 0.27], [0.07, 0, -0.32]] },
 };
 
-export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake, toast, isDev, backToGame, openDev, setSnow, light, catOpen }) {
+export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, flyTo, body, perf, wake, toast, isDev, backToGame, openDev, openAtlas, openIll, setSnow, light, catOpen }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const zoo = { active: false, kind: 'cat', pets: PETS, get cat() { return P.full ? P.pet : null; }, get name() { return floor ? `Танцпол: ${dance.name}` : P.nick; } };
-  let P = PETS.cat, floor = false, on = new Set(['fur']), sel = null, level = null, min = false, ask = -1;
+  const zoo = { active: false, kind: 'cat', pets: PETS, get cat() { return P.full ? P.pet : null; }, get name() { return talking ? `Разговор: ${P.nick}` : floor ? `Танцпол: ${dance.name}` : P.nick; } };
+  let P = PETS.cat, floor = false, talking = false, on = new Set(['fur']), sel = null, level = null, min = false, ask = -1;
   const canvas = renderer.domElement, tip = document.querySelector('#tooltip');
   const box = document.createElement('div'); box.className = 'zoo-labels'; box.hidden = true;
   box.innerHTML = '<svg aria-hidden="true"><path/></svg>'; stage.append(box);
@@ -140,11 +143,11 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
       if (q.pet) { q.pet.group.visible = q === P && q.full; q.pet.group.position.set(0, 0, q.z); q.pet.group.rotation.y = 0; q.pet.group.scale.setScalar(1); q.pet.U.uWalk.value.set(0, 0); }
       if (q !== P) for (const el of q.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; }
     }
-    act = null; path.setAttribute('d', ''); show(); render(); if (meet && P === PETS.cat) enterScene(); renderer.shadowMap.needsUpdate = true; wake();
+    act = null; path.setAttribute('d', ''); if (talking) { on = new Set(['fur']); sel = null; talk.open(zoo.kind); } show(); render(); if (meet && P === PETS.cat) enterScene(); renderer.shadowMap.needsUpdate = true; wake();
   }
   function choose(kind) {
     if (P === PETS[kind]) return;
-    if (sel) { sel = null; glow(); }
+    if (talking) talk.close(); if (sel) { sel = null; glow(); }
     P = PETS[kind]; zoo.kind = kind; ask = -1; petUntil = 0; tip.hidden = true;
     for (const s of [...on]) if (!LAYERS.some((l) => l[0] === s)) on.delete(s);
     if (zoo.active && !floor) { place(); if (!P.full) build(); home(); }
@@ -188,8 +191,8 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     panel.classList.toggle('min', min);
     const list = c ? LAYERS.filter(([id]) => on.has(id) && id !== 'fur').map(([id, name, col]) => `<h4>${name}</h4><div class="chips">${[...c.parts.values()].filter((s) => s.layer === id && INFO[s.id]).map((s) => `<button class="chip${s.id === sel ? ' on' : ''}" data-part="${s.id}" style="--c:${col}">${esc(INFO[s.id][0])}</button>`).join('')}</div>`).join('') : '';
     panel.innerHTML = `<div class="lab-top"><div class="lab-grab"><button class="lab-collapse" data-min aria-label="${min ? 'Развернуть панель' : 'Свернуть панель'}">${min ? '▲' : '▼'}</button></div>
-        <div class="zoo-nav">${isDev() && !floor ? `<h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div>` : isDev() ? '' : '<button class="btn back" data-game aria-label="Вернуться к игре">← <span class="lng">Вернуться к игре</span><span class="shr">Игра</span></button>'}<div class="seg zoo-tabs" role="group" aria-label="Раздел"><button data-floor="" aria-pressed="${!floor}" class="${floor ? '' : 'on'}">Как устроен</button><button data-floor="1" aria-pressed="${floor}" class="${floor ? 'on' : ''}">Танцпол</button></div></div>${floor ? '' : `<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div>`}</div>
-      <div class="lab-body still">${floor ? dance.html() : `
+        <div class="zoo-nav">${isDev() && !floor ? `<h3>Животные</h3><div class="seg zoo-who" role="group">${Object.entries(PETS).map(([k, q]) => `<button data-kind="${k}" aria-pressed="${q === P}" class="${q === P ? 'on' : ''}">${q.name}</button>`).join('')}</div>` : isDev() ? '' : '<button class="btn back" data-game aria-label="Вернуться к игре">← <span class="lng">Вернуться к игре</span><span class="shr">Игра</span></button>'}<div class="seg zoo-tabs" role="group" aria-label="Раздел">${[['body', 'Как устроен', 'Тело'], ['talk', 'Поговорить', 'Чат'], ['floor', 'Танцпол', 'Танцы']].map(([k, t, s]) => { const me = k === (talking ? 'talk' : floor ? 'floor' : 'body'); return `<button data-tab="${k}" aria-pressed="${me}" aria-label="${t}" class="${me ? 'on' : ''}"><span class="lng">${t}</span><span class="shr">${s}</span></button>`; }).join('')}</div></div>${floor || talking ? '' : `<div class="chips zoo-pre">${PRESET.map(([t, l], i) => `<button class="chip${l.length === on.size && l.every((x) => on.has(x)) ? ' on' : ''}" data-pre="${i}">${t}</button>`).join('')}</div>`}</div>
+      <div class="lab-body still">${talking ? talk.html() : floor ? dance.html() : `
         ${info ? `<article class="zoo-card"><button class="x" data-unsel aria-label="Закрыть карточку">✕</button><h2>${esc(info[0])}</h2><p>${esc(info[1])}</p><p class="cmp"><b>А у человека?</b> ${esc(info[2])}</p></article>` : `${found ? '<div class="secret-found"><b>Вы раскрыли секрет!</b><span>Это Снежинка. Следы её лапок вы видели на льдинках. Она ходит, где хочет, но теперь будет ждать вас здесь.</span></div>' : ''}<h2>${P.nick}</h2><p>Нажмите на любую часть ${P.of} или выберите её в списке. ${P.big ? `Модель крупнее настоящей кошки ${P.big}, чтобы было видно мелкие органы.` : 'Размер модели — как у крупной собаки.'}</p>`}
         <div class="btn-row"><button class="btn accent" data-pet>Погладить</button>${P.S.id === 'dog' ? '<button class="btn" data-bark>Голос!</button><button class="btn" data-tsk>Понюхай!</button>' : '<button class="btn" data-meow>Позвать</button><button class="btn" data-hunt>Поиграть</button>'}<button class="btn" data-home>${P.whole}</button></div>${found ? '<button class="btn wide" data-more>Что ещё открылось?</button>' : ''}
         <h4>Слои</h4><div class="zoo-lay">${LAYERS.map(([id, t, col]) => `<label class="switch"><input type="checkbox" data-layer="${id}" ${on.has(id) ? 'checked' : ''}><i></i><span style="--c:${col}"><u></u>${t}</span></label>`).join('')}</div>
@@ -212,8 +215,8 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     all('[data-tsk]', (b) => (b.onclick = () => { sniffUntil = performance.now() + 1100; tsk(4, 0.15); wake(); }));
     all('[data-meow]', (b) => (b.onclick = call)); all('[data-hunt]', (b) => (b.onclick = hunt));
     all('[data-game]', (b) => (b.onclick = backToGame)); all('[data-more]', (b) => (b.onclick = openDev));
-    all('[data-kind]', (b) => (b.onclick = () => choose(b.dataset.kind))); all('[data-floor]', (b) => (b.onclick = () => zoo.floor(!!b.dataset.floor)));
-    if (floor) dance.bind(() => keep(render));
+    all('[data-kind]', (b) => (b.onclick = () => choose(b.dataset.kind))); all('[data-tab]', (b) => (b.onclick = () => zoo.tab(b.dataset.tab)));
+    if (floor) dance.bind(() => keep(render)); if (talking && cat()) talk.bind();
   }
 
   // ---------------- что умеют звери ----------------
@@ -257,9 +260,18 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   // ---------------- танцпол ----------------
   const dance = zoo.dance = initPetStage({ scene, camera, renderer, el: stage, panel, PETS, need: (k) => zoo.need(k), live: (...a) => zoo.live(...a), gaze: (...a) => zoo.gaze(...a), perf, wake, toast, calm, flyTo, light, catOpen, busy: (t) => { load.textContent = t; load.hidden = !t; }, redraw: () => { if (!floor || !zoo.active) return; if (innerWidth <= 900) min = dance.playing; const a = panel.scrollTop; render(); panel.scrollTop = min ? 0 : a; dance.dock(); } });
   zoo.floor = (v) => { // переключить раздел: «Как устроен» или «Танцпол»
-    if (floor === v) return; floor = v; min = false; atlas.classList.toggle('floor', v); if (!zoo.active) return;
+    if (v && talking) zoo.talk(false); if (floor === v) return; floor = v; min = false; atlas.classList.toggle('floor', v); if (!zoo.active) return;
     if (v) { outsideOnly(); path.setAttribute('d', ''); render(); dance.open(); } else { dance.close(); if (cat()) place(); else { render(); build(); } home(700); }
   };
+  // разговор: зверь стоит на подиуме целиком, рядом окно с сообщениями
+  const talk = zoo.chat = initPetTalk({ camera, el: stage, panel, PETS, live: (...a) => zoo.live(...a), gaze: (...a) => zoo.gaze(...a), wake, calm, catOpen, openAtlas, openIll,
+    showPart: (id) => { const s = cat().parts.get(id); on = new Set(['fur']); if (s && !['fur', 'face'].includes(s.layer)) on.add(s.layer); sel = s ? id : null; show(); }, showLayer: (id) => { on = new Set(['fur', id]); sel = null; show(); }, outside: () => { on = new Set(['fur']); if (sel) { sel = null; glow(); } show(); }, inside: () => on.size > 1 || !!sel,
+    hunt: () => hunt(), dance: async (kind, T) => { const S = T.map(stem), d = DANCES.find((q) => words(q.name).some((w) => S.includes(stem(w)))) || DANCES[Math.floor(Math.random() * DANCES.length)]; zoo.floor(true); await dance.setWho(kind); for (let i = 0; i < 40 && floor && !dance.run; i++) { dance.play(d.id); if (!dance.run) await new Promise((r) => setTimeout(r, 150)); } } });
+  zoo.talk = (v) => {
+    if (talking === v) return; if (v && floor) zoo.floor(false); talking = v; min = false; atlas.classList.toggle('talk', v); if (!zoo.active) return;
+    if (!v) { talk.close(); on = new Set(['fur']); if (sel) { sel = null; glow(); } } if (cat()) place(); else { render(); build(); } home(700);
+  };
+  zoo.tab = (k) => { if (k === 'talk') zoo.talk(true); else if (k === 'floor') zoo.floor(true); else { zoo.floor(false); zoo.talk(false); } };
   function outsideOnly() { act = null; petUntil = sniffUntil = callUntil = 0; if (flake) flake.visible = false; tip.hidden = true; canvas.style.cursor = ''; if (sel) { sel = null; glow(); } for (const q of Object.values(PETS)) { if (q.pet) show(q, new Set(['fur'])); for (const el of q.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } } }
 
   // ---------------- указатель ----------------
@@ -273,7 +285,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   canvas.addEventListener('pointerup', (e) => {
     if (zoo.active && floor && down) { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) dance.tap(e.clientX, e.clientY); down = null; return; }
     if (!zoo.active || !cat() || !down || act) { down = null; return; }
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) { const id = pick({ x: e.clientX, y: e.clientY }); if (id) select(id); }
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 600) { const id = pick({ x: e.clientX, y: e.clientY }); if (id && talking && on.size === 1) talk.stroke(); else if (id) select(id); }
     down = null;
   });
   canvas.addEventListener('pointermove', (e) => { if (zoo.active && cat() && !floor) ptr = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
@@ -304,6 +316,7 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   zoo.update = (dt, t) => {
     if (floor) { dance.update(dt, t); return; }
     const c = cat(); if (!c) return;
+    if (talking && talk.on && !act) { talk.update(dt, t); perf.pick(camera.position.length() * 0.75, ''); if (perf.L.shadow && t - shAt > (perf.level === 'high' ? 0.05 : 0.12)) { shAt = t; renderer.shadowMap.needsUpdate = true; } return; }
     const now = performance.now(), happy = now < petUntil, dog = P.S.id === 'dog', to = act ? play(dt) : null;
     let gaze = null, nod = 0;
     if (to) gaze = zoo.gaze(P, to);
@@ -327,8 +340,8 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
   const MAIN = new Set(['cBrain', 'cHeart', 'cLungs', 'cLiver', 'cStom', 'cKid', 'cInt', 'cBlad', 'cSkull', 'cRibs', 'cLumb', 'cTailB', 'cFem', 'cPelv', 'cCord', 'cSciat', 'cAorta', 'mJaw', 'mShoulder', 'mBack', 'mAbs', 'mThigh', 'mTail']);
   zoo.labels = () => {
     if (floor) { dance.labels(); return; }
-    const c = cat(); if (!c) return;
-    if (act) { for (const el of P.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } path.setAttribute('d', ''); return; }
+    const c = cat(); if (!c) return; if (talking) talk.labels();
+    if (act || (talking && on.size === 1 && !sel)) { for (const el of P.els.values()) { el.style.opacity = 0; el.style.pointerEvents = 'none'; } path.setAttribute('d', ''); return; }
     const W = stage.clientWidth, H = stage.clientHeight, small = W < 560, many = on.size > 2, items = []; let y0 = H, y1 = 0;
     for (const [id, el] of P.els) {
       const s = c.parts.get(id), vis = s.meshes[0].visible && (id === sel || (small || many ? MAIN : CORE).has(id)) && !(on.size === 1 && on.has('fur') && !(P.S.id === 'dog' ? ['eyes', 'nose', 'tongue'] : ['eyes', 'whiskers']).includes(id) && id !== sel);
@@ -362,13 +375,13 @@ export function initZoo({ scene, camera, renderer, stage, panel, atlas, esc, fly
     setTimeout(() => zoo.active && !floor && home(0.01), 60);
   };
   zoo.exit = () => {
-    if (!zoo.active) return; zoo.active = false; if (floor) { dance.close(); floor = false; atlas.classList.remove('floor'); } petUntil = sniffUntil = callUntil = 0; act = null; if (flake) flake.visible = false;
+    if (!zoo.active) return; zoo.active = false; if (floor) { dance.close(); floor = false; atlas.classList.remove('floor'); } if (talking) { talk.close(); talking = false; atlas.classList.remove('talk'); } petUntil = sniffUntil = callUntil = 0; act = null; if (flake) flake.visible = false;
     if (found) { found = false; setSnow(false); }
     hid.forEach((o) => (o.visible = true)); for (const q of Object.values(PETS)) if (q.pet) q.pet.group.visible = false;
     atlas.classList.remove('zoo-mode'); box.hidden = true; load.hidden = true; tip.hidden = true; canvas.style.cursor = '';
     renderer.shadowMap.needsUpdate = true;
   };
   zoo.choose = choose; zoo.bark = bark; zoo.select = select; zoo.layers = (l) => { on = new Set(l); sel = null; show(); render(); }; zoo.pet = pet; zoo.hunt = hunt;
-  zoo.meet = () => { zoo.floor(false); meet = true; zoo.choose('cat'); on = new Set(['fur']); if (zoo.active && cat()) place(); }; // секрет раскрыт: при следующем показе кошка выйдет сама
+  zoo.meet = () => { zoo.floor(false); zoo.talk(false); meet = true; zoo.choose('cat'); on = new Set(['fur']); if (zoo.active && cat()) place(); }; // секрет раскрыт: при следующем показе кошка выйдет сама
   return zoo;
 }
