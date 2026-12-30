@@ -150,7 +150,7 @@ export function makeMind({ kind, pets, open = () => false, store = loadMind(), s
   }
   for (const [w, a, k, num] of LIFE) if (!k || pets[k]) add({ type: 'ask', a, pet: k, num }, w);
   for (const id of Object.keys(DATA)) if (!done.has(id) && id !== 'lungL' && id !== 'kidneyL' && !DATA[id].sex) add({ type: 'part', h: id }, hName(id), DATA[id].functions.join(' '));
-  for (const q of QUIZ) add({ type: 'ask', a: q.explain }, words(q.q).filter((w) => !STOP.has(w)).join(' '), q.options[q.answer]);
+  for (const q of QUIZ.slice(0, 12)) add({ type: 'ask', a: q.explain }, words(q.q).filter((w) => !STOP.has(w)).join(' '), q.options[q.answer]);
   for (const d of DISEASES) add({ type: 'ill', d }, d.name, d.lead);
   const df = new Map(); for (const d of docs) for (const w of new Set([...d.t, ...d.b])) df.set(w, (df.get(w) || 0) + 1);
   const idf = (w) => { let n = df.get(w); if (n === undefined) { n = 0; for (const [k, v] of df) if (sim(w, k)) n = Math.max(n, v); } return Math.log(1 + docs.length / (n ? 1 + n : 12)); }; // незнакомое слово не должно забивать знакомые

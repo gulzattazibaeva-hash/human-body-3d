@@ -16,6 +16,10 @@ import { initSettings } from './settings.js';
 import { initZoo } from './zoo.js';
 import { initGame, diary, saveDiary } from './game.js';
 import { chime, tsk } from './sound.js';
+import { initTour, chooseTrip, tripCards, TRIPS } from './tour.js';
+import { initApart } from './apart.js';
+import { openNumbers } from './numbers.js';
+import { shareLink } from './share.js';
 import { WOMAN_FACTS, WOMAN_NOTE } from './woman.js';
 import { initAge, ageInfo, yearsWord, ADULT_AGE, WORN } from './age.js';
 
@@ -55,6 +59,7 @@ const CLOTH_GHOST = 0;
 const dressed = () => !!ager && (ager.age < 18 || ager.fem);
 function clothTarget() {
   // у детской и женской модели непрозрачная кожа всегда показывается в одежде
+  if (apart && apart.on) return apart.mode === 'systems' && state.layers.skin && (!state.isolate || state.isolate === 'skin') ? 1 : 0;
   if (dressed() && state.layers.skin && state.skinOpacity > 0.3 && (!state.isolate || state.isolate === 'skin')) return 1;
   if (!state.clothes) return 0;
   if (!state.isolate && !SYSTEMS.some((s) => state.layers[s.id])) return 0; // «Скрыть всё»
@@ -108,7 +113,8 @@ let awake = 0;
 const wake = (ms = 900) => { awake = Math.max(awake, performance.now() + ms); };
 for (const e of ['pointerdown', 'pointerup', 'click', 'input', 'change', 'keydown', 'wheel', 'touchmove']) window.addEventListener(e, () => wake(1400), { passive: true, capture: true });
 
-let zoo = null, extras = null, game = null;
+let zoo = null, extras = null, game = null, tour = null, apart = null;
+const share = (id, name) => shareLink(id, name, toast);
 let body, structures, lab = null, ager = null, poser = null, look = null;
 const meshList = [];
 let sizeWas = [0, 0];
@@ -138,6 +144,9 @@ function build() {
     lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
     zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), openAtlas: (id) => { switchView('atlas'); select(id); }, openIll: (id) => { switchView('lab'); lab.open(id); }, setSnow: (on) => extras.setSnow(on), catOpen: () => settings.dev || !!diary.cat, light: (c, k) => { mood = c && { c: new THREE.Color(c), k }; wake(1500); } });
     game = initGame({ scene, camera, controls, stage, panel: $('#gameInfo'), atlas: $('#atlas'), esc, structures, state, body, zoo, toast, wake, applyLayers, flyTo, focusOn, pick, cast, setHighlight, portrait, setSex, getSex: () => ager.fem, setAge: (a, o) => { if (a !== null) setAge(a, o); return ager.age; }, switchView, openAtlas: (id) => { switchView('atlas'); select(id); } });
+    const ages = (a, o) => { if (a !== null) setAge(a, o); return ager.age; };
+    tour = initTour({ scene, camera, controls, stage, atlas: $('#atlas'), esc, structures, state, wake, applyLayers, setHighlight, setSex, getSex: () => ager.fem, setAge: ages, switchView, share, openAtlas: (id) => { switchView('atlas'); select(id); } });
+    apart = initApart({ body, structures, state, stage, atlas: $('#atlas'), camera, controls, wake, applyLayers, flyTo, resetView, select, esc, ageOf: () => ager.age });
     perf.onResize = onResize;
     perf.onLevel = (L) => zoo.setLevel(L);
     perf.setQuality(settings.q);
@@ -164,13 +173,13 @@ function introCam() { // на широком экране танцор спра�
   const tall = stage.clientWidth < stage.clientHeight, x = tall ? 0 : -0.72, y = tall ? 0.5 : 0.92, d = tall ? 5.4 : 4.1;
   tween = null; controls.target.set(x, y, 0); camera.position.set(x + 0.5, y + 0.25, d); controls.update();
 }
-function start() {
+function start(e) {
   if (!introOn() || !lab) return;
   document.body.classList.remove('intro-on');
   introRest.forEach((el) => (el.inert = false));
   controls.enabled = true;
   lab.intro(false); onResize(); wake(2000);
-  if (!settings.hello) hello(); // первый раз: куда нажимать
+  if (!settings.hello && !(e && e.quiet)) hello(); // первый раз: куда нажимать
 }
 controls.enabled = false;
 $('#introStart').onclick = start;
@@ -188,7 +197,7 @@ document.querySelectorAll('.to-lang').forEach((a) => (a.onclick = (e) => {
 }));
 
 // ---------------- «С чего начать?»: открывается один раз сама, потом по кнопке «?» ----------------
-const WAYS = [['game', 'Поиграть', 'Пёс Пульс чует след, а вы ищете орган по загадке', 'main'], ['atlas', 'Рассмотреть тело', 'Кости, мышцы, органы и возраст от 1 до 100 лет'], ['lab', 'Зайти в лабораторию', 'Травмы, болезни, тренировки, профессии и танцы'], ['quiz', 'Пройти викторину', '12 вопросов с объяснениями']];
+const WAYS = [['trip', 'Полететь внутрь', 'Короткое кино: путь капли крови, вдоха или бутерброда', 'main'], ['game', 'Поиграть', 'Пёс Пульс чует след, а вы ищете орган по загадке'], ['atlas', 'Рассмотреть тело', 'Кости, мышцы, органы и возраст от 1 до 100 лет'], ['lab', 'Зайти в лабораторию', 'Травмы, болезни, тренировки, профессии и танцы'], ['quiz', 'Пройти викторину', '42 вопроса с картинками и объяснениями']];
 function hello() {
   if (document.querySelector('.hello')) return;
   const touch = matchMedia('(pointer: coarse)').matches, d = document.createElement('dialog');
@@ -201,10 +210,30 @@ function hello() {
   d.addEventListener('close', done);
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   d.querySelector('[data-close]').onclick = () => d.close();
-  d.querySelectorAll('[data-way]').forEach((b) => (b.onclick = () => { d.close(); switchView(b.dataset.way); }));
+  d.querySelectorAll('[data-way]').forEach((b) => (b.onclick = () => { d.close(); if (b.dataset.way === 'trip') chooseTrip(openTrip); else switchView(b.dataset.way); }));
   d.showModal(); d.querySelector('.main').focus();
 }
 $('#helpBtn').onclick = hello;
+
+// ---------------- путешествия, «Разобрать», «Моё тело в числах» и ссылки на них ----------------
+function openTrip(id) { switchView('atlas'); tour.enter(id); }
+$('#tripBtn').onclick = () => chooseTrip(openTrip);
+$('#trips').innerHTML = tripCards();
+$('#trips').onclick = (e) => { const b = e.target.closest('[data-trip]'); if (b) openTrip(b.dataset.trip); };
+$('#apartBtn').onclick = () => { if (!apart) return; if (state.lens) setLens(null); if (apart.on) apart.close(); else apart.open(); };
+const numbers = () => openNumbers({ age: ager.age, toast, share, photoOf: (id, cv) => portrait(structures.get(id), cv), showAge: (a) => { switchView('atlas'); select(null); applyLayers(['skin']); setAge(a); resetView(); } });
+$('#numBtn').onclick = numbers;
+// адрес …/#heart, …/#tour-blood, …/#numbers, …/#apart
+function openHash() {
+  const id = decodeURIComponent(location.hash.slice(1)), trip = id.startsWith('tour-') && id.slice(5);
+  const go = id === 'go' ? () => {} : id === 'numbers' ? numbers : id === 'apart' ? () => { switchView('atlas'); apart.open(); } : id === 'game' || id === 'quiz' || id === 'lab' ? () => switchView(id)
+    : TRIPS.some((T) => T.id === trip) ? () => openTrip(trip) : structures.has(id) && !DATA[id].sex ? () => { switchView('atlas'); select(id); } : null;
+  if (!go) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  start({ quiet: id !== 'go' }); go();
+  return true;
+}
+window.addEventListener('hashchange', () => { if (opened) openHash(); });
 
 // ---------------- видимость и прозрачность ----------------
 const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
@@ -229,8 +258,9 @@ const INNER = new Set(['organs', 'nervous', 'circulatory', 'respiratory', 'diges
 let ghost = new Set(), ghostKey = '';
 function updateGhost() {
   const id = state.peekOn || state.reveal || state.selected, side = camera.position.z < controls.target.z ? -1 : 1, key = `${id}|${state.isolate}|${side}|${ager && ager.age}`;
-  if (key === ghostKey) return;
+  if (key === ghostKey && !(apart && apart.on)) return;
   ghostKey = key; ghost = new Set();
+  if (apart && apart.on) return; // органы и так стоят отдельно
   const a = id && !state.isolate && structures.get(id);
   if (!a || !(a.systems.some((q) => INNER.has(q)) || state.peekOn || state.reveal)) return;
   const A = a.box, mid = (A.min.z + A.max.z) / 2;
@@ -287,6 +317,7 @@ function setLayer(id, on, { auto = true } = {}) {
 }
 function autoXray(id) {
   const msgs = [];
+  if (apart && apart.on) return;
   if (id !== 'skin' && state.layers.skin && state.skinOpacity > 0.5) { setSkinOpacity(0.14); msgs.push('кожа'); }
   if (DEEP.includes(id) && state.layers.muscles && state.muscleOpacity > 0.5) { setMuscleOpacity(0.28); msgs.push('мышцы'); }
   if (msgs.length) toast(`Чтобы было видно внутренние структуры, ${msgs.join(' и ')} сделан${msgs.length > 1 ? 'ы' : 'а'} полупрозрачн${msgs.length > 1 ? 'ыми' : 'ой'}. Настраивается ползунками «Прозрачность».`);
@@ -326,9 +357,10 @@ function select(id, part = null, { fly = true } = {}) {
   if (id) {
     const s = structures.get(id);
     ensureVisible(s);
-    if (fly) focusOn(s);
   }
   renderInfo();
+  if (!id && apart && apart.on && apart.want) apart.home();
+  if (id && fly) focusOn(structures.get(id)); // после карточки: её высота нужна камере
   updateTreeSel();
 }
 
@@ -340,7 +372,9 @@ function flyTo(pos, target, dur = 900) {
 }
 function focusOn(s, far = 1, low = 0) { // low — какую долю сцены снизу закрывает панель
   ager.flush();
-  const center = s.box.getCenter(new THREE.Vector3());
+  const center = s.box.getCenter(new THREE.Vector3()).add(s.off);
+  // на телефоне карточка закрывает низ сцены: орган показываем над ней
+  if (!low && innerWidth <= 900 && !game.active && !(lab && lab.active) && state.selected === s.id) low = Math.max(0, Math.min(0.6, ($('#info').offsetHeight - (stage.clientHeight - viewH())) / viewH()));
   const size = s.box.getSize(new THREE.Vector3());
   const dist = THREE.MathUtils.clamp(Math.max(size.x, size.y * 0.9, size.z) * 2.8 + 0.15, 0.3, 3.4);
   let dir = camera.position.clone().sub(controls.target).normalize();
@@ -365,13 +399,13 @@ function camView(name) {
   const dirs = { front: [0, 0.08, 1], back: [0, 0.08, -1], left: [1, 0.08, 0], right: [-1, 0.08, 0] };
   flyTo(t.clone().addScaledVector(new THREE.Vector3(...dirs[name]).normalize(), d), t, 700);
 }
-function resetView() { flyTo(HOME.pos, HOME.target); }
+function resetView() { if (apart && apart.on && apart.want) apart.home(); else flyTo(HOME.pos, HOME.target); }
 
 // ---------------- возраст ----------------
 const ageCam = (H) => ({ y: 0.9 * H / 1.75, k: 0.42 + 0.58 * H / 1.75 }); // ребёнка показываем чуть ближе
 function setAge(a, { now = false } = {}) {
   const old = HOME.target.clone(), oldD = HOME.pos.distanceTo(HOME.target);
-  ager.set(a, { now, full: !!(lab && lab.active) });
+  body.hold(() => ager.set(a, { now, full: !!(lab && lab.active) }));
   const info = ageInfo(ager.age, ager.fem), cam = ageCam(info.height / 100);
   HOME.target.y = cam.y - 0.05 * cam.k;
   HOME.pos.set(0, HOME.target.y + 0.1 * cam.k, 3.6 * cam.k);
@@ -446,6 +480,7 @@ canvas.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   if (moved < 6 && performance.now() - downAt.t < 600) {
     if (game.active) game.tap(e.clientX, e.clientY);
+    else if (tour.active) { /* кино идёт само */ }
     else if (!zoo.active && !(lab && lab.active)) { const h = pick(e.clientX, e.clientY) || (state.layers.skin && state.skinOpacity > 0.5 && !state.lens && !state.isolate ? cast(e.clientX, e.clientY) : null); if (h) select(h.id, h.part, { fly: !state.lens }); }
   }
   downAt = null;
@@ -458,6 +493,7 @@ function setHover(h) {
   const tip = $('#tooltip');
   if (!h || !pointer) { tip.hidden = true; canvas.style.cursor = ''; return; }
   canvas.style.cursor = 'pointer';
+  if (tour && tour.active) { tip.hidden = true; canvas.style.cursor = ''; return; }
   if (game && game.active && game.mode === 'play') { tip.hidden = true; return; } // в игре имя узнают нажатием, иначе загадка решается сама
   tip.hidden = false;
   tip.innerHTML = `<b>${esc(DATA[id].name)}</b>${h.part && h.part !== DATA[id].name ? `<span>${esc(h.part)}</span>` : ''}`;
@@ -580,7 +616,7 @@ let lastDraw = 0, opened = false;
 const camWas = new THREE.Matrix4();
 const LIVE = ['heart', 'lungR', 'lungL', 'diaphragm', 'bronchi'];
 function busy(now) {
-  if (now < awake || perf.pending || tween || state.lens || state.selected || state.hovered || poser.on || (lab && lab.active) || zoo.active || game.active || extras.active) return true;
+  if (now < awake || perf.pending || tween || state.lens || state.selected || state.hovered || poser.on || (lab && lab.active) || zoo.active || game.active || tour.active || apart.moving() || extras.active) return true;
   if (state.life && LIVE.some((id) => structures.get(id).fade > 0.01)) return true;
   if (state.flow && [...structures.values()].some((s) => s.extras.length && s.fade > 0.01)) return true;
   for (const s of structures.values()) if (s.fade !== s.target) return true;
@@ -600,6 +636,7 @@ function loop(now = performance.now()) {
     controls.target.lerpVectors(tween.t0, tween.t1, e);
     if (k >= 1) tween = null;
   }
+  if (tour.active) tour.update(dt, t);
   controls.update();
   camera.updateMatrixWorld();
   const moved = !camWas.equals(camera.matrixWorld);
@@ -635,7 +672,7 @@ function loop(now = performance.now()) {
     body.anim.heart.scale.setScalar(state.heartK * (1 + 0.05 * beat));
     const br = (0.5 - 0.5 * Math.cos(breathPh * Math.PI * 2)) * state.breathK;
     for (const g of body.anim.lungs) g.scale.set(1 + 0.03 * br, 1 + 0.045 * br, 1 + 0.035 * br);
-    body.anim.diaphragm.position.y = body.anim.diaphragmY - 0.008 * br;
+    body.anim.diaphragm.position.y = body.anim.diaphragmY + (body.anim.diaphragm.userData.lift || 0) - 0.008 * br;
   }
   if (state.flow) body.updateFlow(t);
 
@@ -649,6 +686,7 @@ function loop(now = performance.now()) {
   }
 
   if (game.active) game.update(dt, t);
+  apart.update(dt);
   if (lab) lab.update(dt, t, Math.min(1, beat));
   moveLens(dt);
   const hy = Math.max(0, Math.min(1.75, camera.position.y));
@@ -660,7 +698,7 @@ function loop(now = performance.now()) {
   updateLabels();
   if (!opened) {
     opened = true; setTimeout(restOfTextures, 600); $('#loading').classList.add('done');
-    if (location.hash === '#go') { history.replaceState(null, '', location.pathname + location.search); start(); } else if (introOn()) $('#introStart').focus({ preventScroll: true });
+    if (!(location.hash && openHash()) && introOn()) $('#introStart').focus({ preventScroll: true });
   }
 }
 
@@ -676,6 +714,7 @@ function shadows(t) {
 const LENS = [['skeleton', 'Кости'], ['muscles', 'Мышцы'], ['organs', 'Органы'], ['circulatory', 'Сосуды'], ['nervous', 'Нервы']];
 const lensAt = { x: 0, y: 0, r: 0 };
 function setLens(sys) {
+  if (sys && apart && apart.on) apart.close(true);
   if (sys && !state.lens) {
     const h = viewH();
     lensAt.x = stage.clientWidth / 2; lensAt.y = h * 0.36; pointer = null;
@@ -713,8 +752,9 @@ function moveLens(dt) {
 
 // ---------------- снимки ----------------
 // портрет одной структуры для карточки: рисуем её отдельно и копируем картинку
+const portrait = (s, cv) => body.hold(() => portraitOf(s, cv)); // даже у разобранного тела портрет обычный
 const portraitCam = new THREE.PerspectiveCamera(26, 1, 0.005, 20);
-function portrait(s, cv) {
+function portraitOf(s, cv) {
   ager.flush();
   const others = scene.children.filter((o) => !o.isLight && o !== body.root && o !== studio.key.target).map((o) => [o, o.visible]);
   others.forEach(([o]) => (o.visible = false));
@@ -754,7 +794,7 @@ function photo() {
   g.addColorStop(0, '#46536a'); g.addColorStop(0.5, '#222936'); g.addColorStop(1, '#0d1016');
   x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(canvas, 0, 0);
   if (state.lens) { x.strokeStyle = '#8fdcff'; x.lineWidth = 3 * k; x.beginPath(); x.arc(lensAt.x * k, lensAt.y * k, lensAt.r * k, 0, 7); x.stroke(); }
-  const title = zoo.active ? zoo.name : game.active ? game.name : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.fem ? (ager.age < 18 ? 'Девочка, ' : 'Женщина, ') : ''}${ager.age} ${yearsWord(ager.age)}`;
+  const title = zoo.active ? zoo.name : tour.active ? tour.trip.name : game.active ? game.name : lab.active && lab.scenario ? lab.scenario.name : state.selected ? DATA[state.selected].name : `${ager.fem ? (ager.age < 18 ? 'Девочка, ' : 'Женщина, ') : ''}${ager.age} ${yearsWord(ager.age)}`;
   x.fillStyle = '#fff'; x.font = `700 ${20 * k}px Inter, sans-serif`; x.fillText(title, 20 * k, H - 38 * k);
   x.fillStyle = '#9fb3c8'; x.font = `500 ${12 * k}px Inter, sans-serif`; x.fillText('Human Body Lab', 20 * k, H - 19 * k);
   cv.toBlob((b) => {
@@ -780,6 +820,7 @@ function onResize() {
   wake();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (apart && apart.on) apart.refit();
   if (lab && introOn()) introCam(); else if (game && game.active && game.mode !== 'found') game.home(0.01);
 }
 window.addEventListener('resize', onResize);
@@ -848,7 +889,7 @@ function buildUI() {
   $('#optFlow').onchange = (e) => (state.flow = e.target.checked);
   $('#optLife').onchange = (e) => {
     state.life = e.target.checked;
-    if (!state.life) { body.anim.heart.scale.setScalar(1); body.anim.lungs.forEach((g) => g.scale.setScalar(1)); body.anim.diaphragm.position.y = body.anim.diaphragmY; }
+    if (!state.life) { body.anim.heart.scale.setScalar(1); body.anim.lungs.forEach((g) => g.scale.setScalar(1)); body.anim.diaphragm.position.y = body.anim.diaphragmY + (body.anim.diaphragm.userData.lift || 0); }
   };
   $('#optRotate').onchange = (e) => (controls.autoRotate = e.target.checked);
   document.querySelectorAll('[data-cam]').forEach((b) => (b.onclick = () => camView(b.dataset.cam)));
@@ -974,6 +1015,7 @@ function renderInfo() {
       <button class="btn" id="actFocus">⌖ Приблизить</button>
       <button class="btn" id="actIso">${state.isolate === s.id ? '◎ Показать всё' : '◉ Изолировать'}</button>
       <button class="btn" id="actHide">⊘ Скрыть</button>
+      <button class="btn share" id="actShare">Поделиться ссылкой</button>
     </div>
     ${sec('location')}${sec('anatomy')}${sec('functions')}${sec('how')}${sec('interactions')}
     ${related.length ? `<div class="info-sec"><h5>Связанные структуры</h5><div class="related">${related.map((r) => `<button class="chip" data-rel="${r}">${esc(DATA[r].name)}</button>`).join('')}</div></div>` : ''}
@@ -983,6 +1025,7 @@ function renderInfo() {
   if (old) $('#infoPic').replaceWith(old); else { portrait(s, $('#infoPic')); state.portraitOf = s.id; }
   box.scrollTop = 0; panel.scrollTop = 0;
   $('#infoClose').onclick = () => select(null);
+  $('#actShare').onclick = () => share(s.id, d.name);
   $('#actFocus').onclick = () => focusOn(s);
   $('#actIso').onclick = () => setIsolate(state.isolate === s.id ? null : s.id);
   $('#actHide').onclick = () => {
@@ -1006,6 +1049,8 @@ function toast(msg) {
 }
 function switchView(name) {
   if (name === 'lab' && !lab) return; // модель ещё строится
+  if (tour && tour.active) { tour.exit(); resetView(); }
+  if (apart && apart.on) { apart.close(true); resetView(); }
   if (name === 'zoo' && !(zoo && (settings.dev || zoo.kind !== 'cat'))) return; // кошка — только в секретном режиме
   if (name === 'game' && !game) return;
   if (state.lens) setLens(null);
@@ -1034,7 +1079,7 @@ function applyLayers(on, skin = 1, muscle = 1) {
 function setSex(fem) {
   if (!ager || ager.fem === fem) return;
   if (!fem) { for (const k of ['isolate', 'selected']) if (state[k] && !has2(state[k])) { state.isolate = null; select(null); } }
-  lab.refit(fem ? 'f' : 'm', () => { ager.set(ager.age, { now: true, sex: fem ? 'f' : 'm' }); poser.setFem(fem); });
+  lab.refit(fem ? 'f' : 'm', () => { body.hold(() => ager.set(ager.age, { now: true, sex: fem ? 'f' : 'm' })); poser.setFem(fem); });
   body.clothMats[0].color.set(fem ? '#a8566f' : '#3f6e8c');
   document.body.classList.toggle('fem', fem);
   const b = $('#sexBtn'); b.querySelector('span').textContent = fem ? 'Женщина' : 'Мужчина'; b.setAttribute('aria-pressed', fem); b.classList.toggle('on', fem);
@@ -1063,8 +1108,8 @@ function closeLeftOnMobile() { $('#left').classList.remove('open'); }
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || introOn()) return;
-  if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || game.active || document.querySelector('dialog[open]')) return;
-  if (e.key === 'Escape') { if (state.isolate) setIsolate(null); else select(null); }
+  if (!$('#atlas').classList.contains('active') || (lab && lab.active) || zoo.active || game.active || tour.active || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') { if (apart.on && !state.isolate && !state.selected) apart.close(); else if (state.isolate) setIsolate(null); else select(null); }
   else if (e.key === 'r' || e.key === 'к') resetView();
   else if ((e.key === 'f' || e.key === 'а') && state.selected) focusOn(structures.get(state.selected));
 });
@@ -1073,9 +1118,10 @@ initQuiz($('#quiz'), {
   onShowOnModel: (id) => { switchView('atlas'); setTimeout(() => select(id), 50); },
   onAnswer: (ok) => (ok ? chime('treat') : tsk(1)),
   best: () => diary.quiz,
+  picture: (id, cv) => { if (structures) portrait(structures.get(id), cv); },
   onResult: (pct) => { if (pct > diary.quiz) { diary.quiz = pct; saveDiary(); } if (pct >= 75) chime('done'); },
   onPlay: () => switchView('game'),
 });
 
 // для отладки и автоматической проверки
-window.HB = { start, hello, get game() { return game; }, isolate: setIsolate, perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };
+window.HB = { get tour() { return tour; }, get apart() { return apart; }, numbers, start, hello, get game() { return game; }, isolate: setIsolate, perf, limiter, settings, scene, get zoo() { return zoo; }, get extras() { return extras; }, setLens, photo, renderer, state, select, setLayer, switchView, get lab() { return lab; }, setAge, setSex, get ager() { return ager; }, get structures() { return structures; }, camera, controls, pick };

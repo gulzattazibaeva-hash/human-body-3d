@@ -98,3 +98,11 @@ export function chime(kind) {
     o.frequency.value = 440 * 2 ** ((m - 69) / 12) * k; o.connect(g).connect(out); o.start(t); o.stop(t + 0.6);
   }
 }
+// «Тук‑тук»: два низких мягких удара сердца
+export function thump() {
+  if (!audio()) return;
+  for (const [dt, f, v] of [[0, 62, 0.5], [0.19, 78, 0.3]]) {
+    const t = ac.currentTime + 0.02 + dt, o = ac.createOscillator(), g = env(t, [[0.012, v], [0.16, 0.0001]]);
+    o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); o.connect(g).connect(out); o.start(t); o.stop(t + 0.18);
+  }
+}

@@ -793,3 +793,65 @@ body:not(.fem) .only-f { display: none; }
 .pt-form .btn { flex: none; width: 50px; height: 46px; margin: 0; padding: 0; display: grid; place-items: center; } .pt-form svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .talk-btn { border-color: #3b8bb5; }
 @media (max-width: 900px) { .pt-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; } .pt-chips button { flex: none; } .pt-form { padding: 8px 0 10px; } }
+
+/* =============================================================
+   ПУТЕШЕСТВИЯ, «РАЗОБРАТЬ», ТЕЛО В ЧИСЛАХ
+   ============================================================= */
+.trip-tool { background: var(--accent); border-color: var(--accent); color: #06222f; } .trip-tool:hover { background: #7ad3fa; } .trip-tool svg { stroke: #06222f; fill: #06222f; }
+.trip-list { display: grid; gap: 8px; }
+.trip { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; background: #20252e; color: var(--text); text-align: left; transition: background .15s, border-color .15s; }
+.trip:hover { background: #29303b; border-color: var(--accent-2); }
+.trip b { display: block; font-size: 15px; line-height: 1.25; } .trip small { color: #bcc5d0; font-size: 13px; }
+.trip-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--c); }
+.info-empty .trip-ic svg, .trip-ic svg { width: 21px; height: 21px; fill: none; stroke: #14171c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
+.trips .trip-list { margin-top: 14px; }
+.info-empty { padding: 28px 20px; } .trips-h { margin: 24px 0 10px; font-size: 14px; font-weight: 600; color: var(--text); }
+.info-actions .share { grid-column: 1 / -1; }
+
+#atlas.tour-mode { grid-template-columns: 1fr; }
+#atlas.tour-mode :is(#left, #info, .age-bar, #legend, #isoBanner, #emptyHint, .stage-tools) { display: none; }
+.tour { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.tour-bars { position: absolute; top: 12px; left: 16px; right: 16px; display: flex; gap: 5px; }
+.tour-bars i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); overflow: hidden; } .tour-bars b { display: block; height: 100%; background: var(--c); transform-origin: left; }
+.tour-head { text-shadow: 0 1px 6px #0d1016; position: absolute; top: 24px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; color: #d5dde6; font-size: 15px; font-weight: 600; } .tour button { pointer-events: auto; }
+.tour-card { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); width: min(640px, calc(100% - 28px)); transform: translateX(-50%); padding: 18px 22px 16px; border-radius: 16px; background: rgba(20, 23, 29, .94); box-shadow: var(--shadow); pointer-events: auto; }
+.tour-card h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; text-wrap: balance; } .tour-card p { margin: 0; font-size: 16.5px; line-height: 1.5; color: #dbe1e8; text-wrap: pretty; }
+.tour-ctl { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .tour-ctl .tool { min-width: 44px; min-height: 44px; justify-content: center; }
+.tour-more { margin-left: auto; padding: 10px 4px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.tour-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .tour-end .btn { min-height: 44px; padding: 8px 14px; }
+#atlas.tour-mode .toast { bottom: auto; top: 70px; z-index: 8; }
+
+#atlas.apart-mode { grid-template-columns: 1fr; }
+#atlas.apart-mode:has(#info.open) { grid-template-columns: 1fr 360px; }
+#atlas.apart-mode :is(#left, .age-bar, #legend, #lensBtn, #emptyHint, #sexBtn, #info:not(.open)) { display: none; }
+.apart { position: absolute; z-index: 5; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); width: min(460px, calc(100% - 24px)); transform: translateX(-50%); padding: 12px 14px; border-radius: 14px; background: rgba(20, 23, 29, .94); box-shadow: var(--shadow); }
+.apart-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: #101216; } .seg button { min-height: 38px; border: 0; border-radius: 7px; background: none; color: #b7c0cb; font-weight: 500; } .seg button.on { background: #215a78; color: #fff; }
+.apart-slide { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: #b7c0cb; font-size: 13px; } .apart-slide input { flex: 1; min-width: 0; height: 6px; } .apart-slide input::-webkit-slider-thumb { width: 22px; height: 22px; }
+.apart-names { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.apart-names > * { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 15px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px #0d1016, 0 0 2px #0d1016; }
+.apart-names button { pointer-events: auto; padding: 3px 9px; border: 0; border-radius: 8px; background: rgba(20, 23, 29, .8); font-size: 12.5px; font-weight: 500; } .apart-names button:hover { background: #215a78; } .apart-names.off button { pointer-events: none; }
+
+.num-btn { position: absolute; right: 0; bottom: calc(100% + 8px); min-height: 38px; padding: 6px 14px; border: 1px solid var(--accent-2); border-radius: 10px; background: rgba(20, 23, 29, .85); color: #bfe6fa; font-weight: 600; } .num-btn:hover { background: #1d3644; }
+.numbers { width: min(520px, calc(100vw - 24px)); }
+.num-age { display: flex; align-items: baseline; gap: 10px; margin: 12px 0 8px; font-size: 19px; color: #cdd5de; } .num-age input { width: 96px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 10px; background: #101216; color: var(--accent); font: 700 34px/1.2 var(--font); text-align: center; -moz-appearance: textfield; appearance: textfield; } .num-age input::-webkit-inner-spin-button { display: none; }
+.num-range { width: 100%; height: 6px; margin: 6px 0 14px; } .num-range::-webkit-slider-thumb { width: 24px; height: 24px; }
+.num-list { margin: 0; padding: 0; list-style: none; } .num-list li { display: grid; grid-template-columns: 26px 1fr; column-gap: 14px; align-items: center; padding: 8px 0; }
+.num-list svg { grid-row: span 2; width: 26px; height: 26px; fill: none; stroke: var(--c); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .num-list b { font-size: 25px; line-height: 1.15; font-variant-numeric: tabular-nums; } .num-list span { grid-column: 2; color: #bcc5d0; font-size: 14px; }
+.num-cmp { margin: 10px 0 14px; color: #dbe1e8; } .num-cmp p { margin: 5px 0; }
+.num-acts { display: flex; flex-wrap: wrap; gap: 8px; } .num-acts .btn { flex: 1 1 auto; min-height: 44px; }
+
+.quiz-topics { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; } .quiz-topics .chip { min-height: 40px; padding: 6px 16px; font-size: 14px; color: var(--text); } .quiz-topics .chip.on { background: #215a78; border-color: #3b8bb5; color: #fff; }
+.quiz-view.active { align-content: start; }
+.feedback:has(.quiz-pic) { display: grid; grid-template-columns: 160px 1fr; gap: 18px; align-items: center; font-size: 15px; } .quiz-pic { width: 160px; height: 120px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #333d4c, #171b22 75%); }
+@media (max-width: 900px) {
+  #atlas.apart-mode:has(#info.open) { grid-template-columns: 1fr; }
+  #atlas.apart-mode:has(#info.open) .apart { display: none; }
+}
+@media (max-width: 620px) {
+  .tour-card { padding: 15px 16px 12px; } .tour-card h2 { font-size: 19px; } .tour-card p { font-size: 15.5px; }
+  .stage-tools .row { gap: 6px; } .feedback:has(.quiz-pic) { grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; } .quiz-pic { width: 96px; height: 72px; }
+  .apart-names button { font-size: 11px; padding: 2px 6px; } .num-list b { font-size: 21px; } .trip small { font-size: 13px; }
+}
+#atlas:is(.lab-mode, .zoo-mode, .game-mode, .dance-mode) :is(#tripBtn, #apartBtn) { display: none; }
+@media (max-width: 380px) { .apart-names span { font-size: 12.5px; } }

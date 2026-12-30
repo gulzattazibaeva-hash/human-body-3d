@@ -110,6 +110,8 @@
       <div id="lensRing" class="lens-ring" hidden></div>
       <div class="stage-tools">
         <div class="row">
+          <button id="tripBtn" class="tool trip-tool" title="Короткое кино внутри тела"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span>Путешествия</span></button>
+          <button id="apartBtn" class="tool" title="Разложить тело на части"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M10 5l2-2 2 2M10 19l2 2 2-2M5 10l-2 2 2 2M19 10l2 2-2 2"/></svg><span>Разобрать</span></button>
           <button id="lensBtn" class="tool" aria-pressed="false" title="Водите кругом по телу и смотрите, что внутри"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/></svg><span>Рентген‑линза</span></button>
           <button id="photoBtn" class="tool" title="Сохранить картинку" aria-label="Сделать фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
           <button id="sexBtn" class="tool" aria-pressed="false" title="Мужская или женская модель" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.4"/><path d="M5.5 20c0-5 2.6-7.6 6.5-7.6s6.5 2.6 6.5 7.6"/></svg><span>Мужчина</span></button>
@@ -134,6 +136,7 @@
         <div id="ageChips" class="age-chips"></div>
         <div id="ageStats" class="age-stats"></div>
         <p id="ageFact" class="age-fact"></p>
+        <button id="numBtn" class="num-btn">Моё тело в числах</button>
       </div>
       <div id="legend" class="legend" hidden>
         <span><i style="background:#d42a36"></i>богатая кислородом кровь</span>
@@ -160,6 +163,8 @@
         <h4>Нажмите на тело</h4>
         <p>Здесь появится рассказ о выбранной части. Слева включаются слои: кости, мышцы, органы, сосуды.</p>
         <div class="chips try"><button class="chip" data-try="heart">Сердце</button><button class="chip" data-try="brain">Мозг</button><button class="chip" data-try="spine">Позвоночник</button><button class="chip" data-try="stomach">Желудок</button></div>
+        <h5 class="trips-h">Полетать внутри тела</h5>
+        <div id="trips" class="trip-list"></div>
         <p class="note">Тяните мышью, чтобы повернуть модель. Колесо приближает.</p>
         <div id="sexInfo" class="sex-info" hidden></div>
       </div>

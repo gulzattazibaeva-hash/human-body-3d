@@ -45,7 +45,13 @@ There is no App Store download: the app is installed straight from the site.
 
 **Meet Tommy.** A real house cat, modelled after his photos: stripes, spots and a black tail tip. Look at his fur, muscles, skeleton and organs, talk to him or send him to the dance floor.
 
-There is also an X-ray lens, a quiz, a photo button and a hidden secret. The secret is up to you to find.
+**Fly inside the body.** Four short films follow a drop of blood, a breath, a sandwich and a pain signal along their real route through the model.
+
+**Take the body apart.** One slider spreads it by system or by part. You can tap any organ while it floats.
+
+**See your body in numbers.** Enter your age and watch your heartbeats count up live, then save a picture or share a link. Every organ has its own link too, for example [`#heart`](https://gulzattazibaeva-hash.github.io/human-body-3d/en/#heart).
+
+There is also an X-ray lens, a 42-question quiz with pictures, a photo button and a hidden secret. The secret is up to you to find.
 
 ## How it is made
 

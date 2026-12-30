@@ -282,6 +282,7 @@ export function initAge(body) {
   root.updateMatrixWorld(true);
   const skin = new Set(structures.get('skin').meshes);
   const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 }, uFem: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  body.hold ||= (fn) => fn(); // «Разобрать тело» (apart.js) на это время складывает модель обратно
   const movers = [anim.heart, ...anim.lungs, anim.diaphragm].map((o) => ({ o, p: o.position.clone() }));
 
   function capture(mesh) {
@@ -362,7 +363,7 @@ export function initAge(body) {
     anchor.getCenter(s.anchorPoint);
     dirty.delete(s);
   }
-  const flush = () => { clearTimeout(timer); if (dirty.size) atRest(() => [...dirty].forEach(applyStruct)); };
+  const flush = () => { clearTimeout(timer); if (dirty.size) body.hold(() => atRest(() => [...dirty].forEach(applyStruct))); };
 
   return {
     get age() { return age; },
