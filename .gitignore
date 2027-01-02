@@ -18,6 +18,8 @@
 !/js/
 !/src/
 !/vendor/
+!/tools/
+!/THIRD_PARTY.md
 !/android/
 !/.github/
 

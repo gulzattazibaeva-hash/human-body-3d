@@ -1029,6 +1029,7 @@ function renderInfo() {
     ${sec('location')}${sec('anatomy')}${sec('functions')}${sec('how')}${sec('interactions')}
     ${related.length ? `<div class="info-sec"><h5>Связанные структуры</h5><div class="related">${related.map((r) => `<button class="chip" data-rel="${r}">${esc(DATA[r].name)}</button>`).join('')}</div></div>` : ''}
     ${sec('facts', 'fact')}${sec('size')}${sec('failure')}
+    ${s.id === 'heart' ? '<p class="disclaimer">Форма сердца взята из открытой анатомической модели BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, с изменениями. Цвета условные.</p>' : ''}
     <p class="disclaimer">Образовательная информация. Модель процедурная и упрощённая: формы и пропорции переданы схематично. Не является медицинской консультацией.</p>`;
   box.hidden = false; empty.hidden = true; panel.classList.add('open');
   if (old) $('#infoPic').replaceWith(old); else { portrait(s, $('#infoPic')); state.portraitOf = s.id; }
