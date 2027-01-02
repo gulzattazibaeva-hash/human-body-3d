@@ -100,6 +100,7 @@ src = read('src/page.html')
 body_html = re.search(r'<body>(.*)</body>', src, flags=re.S).group(1)
 body_html = body_html.replace('<script type="module" src="js/main.js"></script>', '')
 body_html = re.sub(r'\n *<a class="to-lang".*?</a>', '', body_html)  # здесь страница одна, переключать не на что
+body_html = re.sub(r'\n *<nav class="more-games".*?</nav>', '', body_html, flags=re.S)  # и папки app с играми рядом нет
 fonts = re.search(r'<link href="https://fonts.googleapis.com[^>]*>', src).group(0)
 artifact = f'''<!DOCTYPE html>
 <html lang="ru">

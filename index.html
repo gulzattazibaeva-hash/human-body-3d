@@ -669,11 +669,20 @@ body:not(.fem) .only-f { display: none; }
 .get-app ol { margin: 14px 0; padding-left: 22px; font-size: 16px; line-height: 1.5; } .get-app li { margin: 10px 0; } .get-app .intro-go { width: 100%; margin-top: 16px; }
 .get-app li svg { width: 21px; height: 21px; vertical-align: -4px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .intro .to-lang { pointer-events: auto; margin-top: 10px; padding: 11px 6px; color: #d5dde6; font-size: 16px; text-underline-offset: 4px; } .intro .to-lang:hover { color: #fff; }
+.more-games { pointer-events: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(560px, 100%); margin-top: 26px; text-align: left; }
+.more-games h2 { grid-column: 1 / -1; margin: 0; font-size: 15px; font-weight: 600; color: #b9c2cd; }
+.more-games a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 14px; background: rgba(18, 20, 24, .6); color: #fff; text-decoration: none; transition: background .15s, border-color .15s; }
+.more-games a:hover { background: #252a33; border-color: var(--accent); }
+.more-games svg { flex: none; width: 36px; height: 36px; } .more-games b { display: block; font-size: 16px; line-height: 1.25; } .more-games small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; color: #b9c2cd; }
 @media (orientation: portrait) {
+  .more-games { margin-top: 16px; } .more-games h2 { text-align: center; }
   .intro-on .intro { inset: auto 0 0 0; align-items: center; text-align: center; padding: 60px 24px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(14, 16, 20, .92) 38%); }
   .intro-sub { margin-top: 10px; } .intro-by { margin-top: 14px; } .intro-go { margin-top: 16px; width: min(320px, 100%); }
 }
-@media (max-height: 460px) and (orientation: landscape) { .intro h1 { font-size: 34px; } .intro-sub { margin-top: 8px; } .intro-by { margin-top: 10px; } .intro-go { margin-top: 12px; min-height: 46px; } }
+@media (max-height: 460px) and (orientation: landscape) { .intro h1 { font-size: 34px; } .intro-sub { margin-top: 8px; } .intro-by { margin-top: 10px; } .intro-go { margin-top: 12px; min-height: 46px; } .intro-on .intro { flex-flow: row wrap; align-content: center; justify-content: flex-start; gap: 0 10px; right: 40%; padding-block: 10px; }
+  .intro h1, .intro-sub, .intro-by, .more-games { width: 100%; max-width: none; } .intro-go { padding: 0 24px; } .get-btn { margin-top: 12px; min-height: 46px; padding: 0 14px; font-size: 15px; }
+  .more-games h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .more-games { margin-top: 10px; gap: 6px 10px; } .more-games a { min-height: 44px; padding: 5px 10px; } .more-games svg { width: 28px; height: 28px; } .more-games small { display: none; } .intro .to-lang { margin-top: 0; } }
+@media (max-width: 480px) { .more-games a { gap: 9px; padding: 9px 10px; } .more-games svg { width: 28px; height: 28px; } .more-games b { font-size: 15px; } .more-games small { display: none; } }
 
 /* =============================================================
    ИГРА «ПО СЛЕДУ», ДНЕВНИК, ПЕРВЫЕ ШАГИ
@@ -1058,6 +1067,17 @@ body:not(.fem) .only-f { display: none; }
         <p class="intro-by">Создано Дияром</p>
         <button id="introStart" class="intro-go">Начать</button>
         <button id="getApp" class="get-btn" hidden>Установить на iPhone</button>
+        <nav class="more-games" aria-labelledby="moreGames">
+          <h2 id="moreGames">Ещё две игры</h2>
+          <a href="app/klyuch-na-start/index.html" data-web="https://gulzattazibaeva-hash.github.io/human-body-3d/app/klyuch-na-start/" hreflang="ru">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#24424d"/><path d="M16 4c4 4 5 9 5 14l3 5h-5l-3 5-3-5H8l3-5c0-5 1-10 5-14z" fill="#f2efe6"/><circle cx="16" cy="14" r="2.4" fill="#e8562a"/></svg>
+            <span><b>Ключ на старт</b><small>Собрать ракету и полететь на Луну</small></span>
+          </a>
+          <a href="app/zemlya-vo-vremeni/index.html" data-web="https://gulzattazibaeva-hash.github.io/human-body-3d/app/zemlya-vo-vremeni/" hreflang="ru">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2a7fb5"/><path d="M9 7c5-2 8 1 7 5s-6 3-6 7-5 0-5-4 1-7 4-8zM20 15c4-1 7 1 6 5s-4 6-6 5-3-9 0-10z" fill="#7fc64e"/></svg>
+            <span><b>Земля во времени</b><small>Увидеть планету в разные эпохи</small></span>
+          </a>
+        </nav>
         <a class="to-lang" href="en/index.html" data-web="https://gulzattazibaeva-hash.github.io/human-body-3d/en/" lang="en" hreflang="en">English version</a>
       </section>
       <div id="loading" class="loading"><div class="spinner"></div><p>Сборка анатомической модели…</p></div>
@@ -1280,6 +1300,15 @@ document.querySelectorAll('.to-lang').forEach((a) => (a.onclick = (e) => {
   const probe = document.createElement('script'); // открыто двойным щелчком: проверяем, лежит ли рядом папка en
   probe.onload = () => go(a.href); probe.onerror = () => go(a.dataset.web);
   probe.src = 'en/here.js'; document.head.append(probe);
+}));
+
+// ---------------- ссылки на соседние игры: в программах для Windows и Android папки app рядом нет, тогда игра открывается с сайта ----------------
+document.querySelectorAll('.more-games a').forEach((a) => (a.onclick = (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || (location.protocol !== 'file:' && location.hostname !== 'appassets.androidplatform.net')) return;
+  e.preventDefault();
+  const probe = new Image(); // иконка лежит в той же папке app
+  probe.onload = () => location.assign(a.href); probe.onerror = () => location.assign(a.dataset.web);
+  probe.src = document.querySelector('link[rel="apple-touch-icon"]').href;
 }));
 
 // ---------------- «С чего начать?»: открывается один раз сама, потом по кнопке «?» ----------------

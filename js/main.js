@@ -196,6 +196,15 @@ document.querySelectorAll('.to-lang').forEach((a) => (a.onclick = (e) => {
   probe.src = 'en/here.js'; document.head.append(probe);
 }));
 
+// ---------------- ссылки на соседние игры: в программах для Windows и Android папки app рядом нет, тогда игра открывается с сайта ----------------
+document.querySelectorAll('.more-games a').forEach((a) => (a.onclick = (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || (location.protocol !== 'file:' && location.hostname !== 'appassets.androidplatform.net')) return;
+  e.preventDefault();
+  const probe = new Image(); // иконка лежит в той же папке app
+  probe.onload = () => location.assign(a.href); probe.onerror = () => location.assign(a.dataset.web);
+  probe.src = document.querySelector('link[rel="apple-touch-icon"]').href;
+}));
+
 // ---------------- «С чего начать?»: открывается один раз сама, потом по кнопке «?» ----------------
 const WAYS = [['trip', 'Полететь внутрь', 'Короткое кино: путь капли крови, вдоха или бутерброда', 'main'], ['game', 'Поиграть', 'Пёс Пульс чует след, а вы ищете орган по загадке'], ['atlas', 'Рассмотреть тело', 'Кости, мышцы, органы и возраст от 1 до 100 лет'], ['lab', 'Зайти в лабораторию', 'Травмы, болезни, тренировки, профессии и танцы'], ['quiz', 'Пройти викторину', '42 вопроса с картинками и объяснениями']];
 function hello() {
