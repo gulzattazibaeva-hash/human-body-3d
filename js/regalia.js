@@ -5,6 +5,7 @@
 //  Оружия здесь нет специально.
 // =============================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { smoothstep, noise3 } from './geometry.js';
 
 const TAU = Math.PI * 2;
@@ -67,6 +68,17 @@ export function initRegalia({ put, lathe, std, surf, hose, Y0, headMesh, get }) 
       star5(0, Y0 + h * 0.24, head.cz + head.hd * 1.12 + 0.004, 0.012, '#d21f1f');
     },
     diadem(l) { lathe([[1.13, 0.006], [1.15, 0.012], [1.15, 0.026], [1.13, 0.032]], cloth(l.hatColor)); lathe([[1.155, 0.016], [1.16, 0.019], [1.155, 0.022]], gold()); },
+    headband(l) { lathe([[1.15, -0.012], [1.18, -0.006], [1.18, 0.012], [1.15, 0.018]], cloth(l.hatColor)); },
+    curls(l) { // кудри: много маленьких завитков поверх причёски
+      const { head } = get(), h = H(), list = [], g0 = new THREE.SphereGeometry(1, 9, 7), N = 420;
+      for (let i = 0; i < N; i++) {
+        const v = 1 - (i + 0.5) / N * 1.45, a = i * 2.39996, r = Math.sqrt(Math.max(0, 1 - v * v)), z = Math.cos(a) * r, y = v > 0 ? v * (h + 0.022) : v * 0.15;
+        if (z > 0.3 && v < 0.5 && Math.abs(Math.sin(a) * r) < 0.84 || v < -0.06 && z > 0.12) continue; // лицо открыто
+        const s = 0.0135 + 0.006 * noise3(i * 3.1, 2, 5);
+        list.push(g0.clone().scale(s, s * 0.9, s).translate(Math.sin(a) * r * head.hw * 1.16, Y0 + y, head.cz + z * head.hd * 1.1));
+      }
+      put(mergeGeometries(list), cloth(l.hatColor, { roughness: 0.6 })); list.forEach((g) => g.dispose()); g0.dispose();
+    },
     laurel() {
       const { head } = get(), m = gold('#c9a53c'), g = new THREE.SphereGeometry(1, 12, 8);
       for (let i = 0; i < 46; i++) {

@@ -36,7 +36,7 @@ There is no App Store download: the app is installed straight from the site.
 <td width="50%" valign="top"><img src="docs/dance.jpg" alt="Dancing dog"><br><b>Hit the dance floor.</b> 8 dances, 6 shapes of sunglasses, and paws that leave glowing trails.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/lab.jpg" alt="Lab"><br><b>Run the Lab.</b> See how the body reacts to 7 injuries, 15 illnesses, 8 workouts, 12 jobs and 12 dances.</td>
+<td width="50%" valign="top"><img src="docs/lab.jpg" alt="Lab"><br><b>Run the Lab.</b> See how the body reacts to 7 injuries, 15 illnesses, 8 workouts, 12 jobs and 12 dances, or scan 12 famous footballers in action (`#footballers`).</td>
 <td width="50%" valign="top"><img src="docs/age.jpg" alt="Age slider"><br><b>Drag the age slider from 1 to 100.</b> Height, bones, organs, skin and hair all change.</td>
 </tr>
 </table>

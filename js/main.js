@@ -20,6 +20,7 @@ import { initTour, chooseTrip, tripCards, TRIPS } from './tour.js';
 import { initApart } from './apart.js';
 import { openNumbers } from './numbers.js';
 import { shareLink } from './share.js';
+import { FOOTBALLERS } from './footballers.js';
 import { WOMAN_FACTS, WOMAN_NOTE } from './woman.js';
 import { initAge, ageInfo, organMass, yearsWord, ADULT_AGE, WORN } from './age.js';
 
@@ -141,7 +142,7 @@ function build() {
     perf.add(body.root, { skin: structures.get('skin').meshes });
     buildUI();
     setupAge();
-    lab = initLab({ body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
+    lab = initLab({ toast, body, poser, ager, setSex, refresh, setAge, getAge: () => ager.age, hatY: ager.hatY, scene, camera, structures, state, esc, panel: $('#labInfo'), stage, applyLayers, flyTo, resetView, perf });
     zoo = initZoo({ scene, camera, renderer, stage, panel: $('#zooInfo'), atlas: $('#atlas'), esc, flyTo, body, perf, ager, wake, toast, isDev: () => settings.dev, backToGame: () => switchView('game'), openDev: () => extras.openDev(), openAtlas: (id) => { switchView('atlas'); select(id); }, openIll: (id) => { switchView('lab'); lab.open(id); }, setSnow: (on) => extras.setSnow(on), catOpen: () => settings.dev || !!diary.cat, light: (c, k) => { mood = c && { c: new THREE.Color(c), k }; wake(1500); } });
     game = initGame({ scene, camera, controls, stage, panel: $('#gameInfo'), atlas: $('#atlas'), esc, structures, state, body, zoo, toast, wake, applyLayers, flyTo, focusOn, pick, cast, setHighlight, portrait, setSex, getSex: () => ager.fem, setAge: (a, o) => { if (a !== null) setAge(a, o); return ager.age; }, switchView, openAtlas: (id) => { switchView('atlas'); select(id); } });
     const ages = (a, o) => { if (a !== null) setAge(a, o); return ager.age; };
@@ -236,6 +237,7 @@ $('#numBtn').onclick = numbers;
 function openHash() {
   const id = decodeURIComponent(location.hash.slice(1)), trip = id.startsWith('tour-') && id.slice(5);
   const go = id === 'go' ? () => {} : id === 'numbers' ? numbers : id === 'apart' ? () => { switchView('atlas'); apart.open(); } : id === 'game' || id === 'quiz' || id === 'lab' ? () => switchView(id)
+    : id === 'footballers' || FOOTBALLERS.some((f) => f.id === id) ? () => { switchView('lab'); lab.open(id === 'footballers' ? 'messi' : id); }
     : TRIPS.some((T) => T.id === trip) ? () => openTrip(trip) : structures.has(id) && !DATA[id].sex ? () => { switchView('atlas'); select(id); } : null;
   if (!go) return false;
   history.replaceState(null, '', location.pathname + location.search);
@@ -249,7 +251,7 @@ const lensHas = (s) => !!state.lens && s.systems.includes(state.lens);
 // что есть только у женской или только у мужской модели
 const has = (s) => !s.data.sex || ager && ager.fem;
 const longHair = () => state.longHair || !!ager && ager.fem && ager.age > 3;
-const meshOn = (m) => { const f = m.userData.sex === 'f'; return m.userData.part === 'Волосы' ? f === longHair() : !f || (!!ager && ager.fem); };
+const meshOn = (m) => { const f = m.userData.sex === 'f'; return m.userData.part === 'Волосы' ? !state.bald && f === longHair() : !f || (!!ager && ager.fem); };
 function structVisible(s) {
   if (!has(s)) return false;
   if (state.isolate) return s.id === state.isolate;

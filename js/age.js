@@ -176,14 +176,14 @@ const hatY = { value: 9 }; // общий для короткой и длинно
 function patchHair(mat, uniforms) {
   mat.userData.hatY = hatY;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uHatY = mat.userData.hatY; sh.uniforms.uTint = uniforms.uTint; sh.uniforms.uFem = uniforms.uFem;
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uHatY = mat.userData.hatY; sh.uniforms.uTint = uniforms.uTint; sh.uniforms.uTrim = uniforms.uTrim; sh.uniforms.uFem = uniforms.uFem;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uOld, uBaby, uHatY, uFem;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\nuniform vec4 uTint;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uOld, uBaby, uHatY, uFem;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\nuniform vec4 uTint;\nuniform float uTrim;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (vRest.y > uHatY) discard;
+if (vRest.y > uHatY || vRest.y < uTrim + 0.012 * sin(vRest.x * 260.0)) discard; // uTrim — докуда подстрижены волосы
 if (uFem > 0.001) { // длинные волосы: тонкие пряди вдоль роста
   float a = atan(vRest.x, 0.012 - vRest.z), q = smoothstep(1.70, 1.745, vRest.y);
   float s1 = mix(n2(vec2(a * 34.0, vRest.y * 9.0)), n2(vec2(vRest.z * 330.0, vRest.x * 30.0)), q), s2 = mix(n2(vec2(a * 110.0, vRest.y * 16.0)), n2(vec2(vRest.z * 1100.0, vRest.x * 45.0)), q);
@@ -203,7 +203,7 @@ const SKIN = new THREE.Color('#c69378');
 function patchSkin(mat, uniforms) {
   const head = mat.userData.kind === 'skinv'; // голова: у женской модели лицо рисуется попиксельно, поэтому губы и брови чёткие
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uFem = uniforms.uFem; sh.uniforms.uWorn = WORN; sh.uniforms.uSkin = { value: SKIN };
+    sh.uniforms.uOld = uniforms.uOld; sh.uniforms.uBaby = uniforms.uBaby; sh.uniforms.uFem = uniforms.uFem; sh.uniforms.uWorn = WORN; sh.uniforms.uSkin = { value: SKIN }; sh.uniforms.uTone = uniforms.uTone;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aRest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;');
@@ -212,7 +212,7 @@ function patchSkin(mat, uniforms) {
 varying vec3 vRest;
 uniform float uWorn;
 uniform float uOld, uBaby, uFem;
-uniform vec3 uSkin;
+uniform vec3 uSkin, uTone;
 float ahash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float anoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -291,6 +291,7 @@ ${head ? '' : '  diffuseColor.rgb *= 1.0 + 0.45 * uFem * chin(vRest); // без 
   float spot = smoothstep(0.74, 0.82, anoise(vRest * 85.0)) * smoothstep(0.45, 0.65, anoise(vRest * 14.0 + 3.0));
   diffuseColor.rgb *= 1.0 - 0.13 * spot * smoothstep(0.45, 1.0, uOld);
   diffuseColor.rgb *= 1.0 - 0.26 * min(wr, 1.0);
+  diffuseColor.rgb *= uTone; // оттенок кожи
 }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (uOld > 0.01) {
@@ -319,7 +320,7 @@ export function initAge(body) {
   const { root, structures, anim, clothes } = body;
   root.updateMatrixWorld(true);
   const skin = new Set(structures.get('skin').meshes);
-  const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 }, uFem: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const uniforms = { uOld: { value: C.old(ADULT_AGE) }, uBaby: { value: 0 }, uFem: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uTrim: { value: 0 } };
   body.hold ||= (fn) => fn(); // «Разобрать тело» (apart.js) на это время складывает модель обратно
   const movers = [anim.heart, ...anim.lungs, anim.diaphragm].map((o) => ({ o, p: o.position.clone() }));
 
@@ -417,7 +418,7 @@ export function initAge(body) {
     flush,
     // вид без перестройки тела: морщины, седина и цвет волос (полководцы); null — как обычно
     paint(p) {
-      uniforms.uOld.value = p ? p.old : T.old;
+      uniforms.uOld.value = p ? p.old : T.old; uniforms.uTrim.value = p && p.trim || 0; uniforms.uTone.value.set(...(p && p.tone || [1, 1, 1]));
       if (p && p.hair) { const c = new THREE.Color(p.hair[0]); uniforms.uTint.value.set(c.r, c.g, c.b, p.hair[1]); } else uniforms.uTint.value.set(0, 0, 0, 0);
     },
     // видимое перестраивается сразу, скрытые слои — через мгновение
