@@ -1877,8 +1877,9 @@ function portraitOf(s, cv) {
   body.clothes.visible = worn;
   if (worn) for (const m of body.clothMats) { m.opacity = 1; m.depthWrite = true; m.userData.lens.value = 0; }
   for (const q of structures.values()) { for (const m of q.meshes) { m.visible = q === s && meshOn(m); m.castShadow = m.visible; } for (const e of q.extras) e.visible = false; }
-  const keep = [...s.materials].map((m) => [m, m.opacity, m.userData.lens.value]);
-  for (const [m] of keep) { m.opacity = m.userData.baseOpacity; m.userData.lens.value = 0; }
+  const keep = [...s.materials].map((m) => [m, m.opacity, m.userData.lens.value, m.depthWrite]);
+  // орган ещё проявляется: без записи глубины задние части рисовались бы поверх передних
+  for (const [m] of keep) { m.opacity = m.userData.baseOpacity; if (s.id === 'heart') m.depthWrite = true; m.userData.lens.value = 0; }
   setHighlight(s, 0);
   const w = Math.min(cv.width, canvas.width), h = Math.min(cv.height, canvas.height), pr = renderer.getPixelRatio();
   const c = s.box.getCenter(new THREE.Vector3()), q = s.box.getSize(new THREE.Vector3()), back = s.data.view === 'back' ? -1 : 1;
@@ -1896,7 +1897,7 @@ function portraitOf(s, cv) {
   renderer.setViewport(0, 0, canvas.width / pr, canvas.height / pr);
   others.forEach(([o, v]) => (o.visible = v));
   body.clothMats.forEach((m, i) => ([m.opacity, m.depthWrite] = fade[i])); body.clothes.visible = state.clothFade > 0.005;
-  for (const [m, op, l] of keep) { m.opacity = op; m.userData.lens.value = l; }
+  for (const [m, op, l, dw] of keep) { m.opacity = op; m.userData.lens.value = l; m.depthWrite = dw; }
   for (const q2 of structures.values()) applyMaterials(q2);
   renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
