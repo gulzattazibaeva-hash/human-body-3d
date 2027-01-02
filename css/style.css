@@ -609,6 +609,9 @@ body:not(.fem) .only-f { display: none; }
 #atlas.zoo-mode #sexBtn { display: none; }
 #isoBanner { top: 60px; } /* ниже ряда кнопок */
 
+/* ---- футболисты ---- */
+.foot-views { display: grid; grid-template-columns: repeat(4, auto); } .foot-views button { min-height: 40px; padding: 6px 4px; }
+
 /* ---- полководцы (режим разработчика) ---- */
 #atlas.hero-on #sexBtn { display: none; }
 .kind.six { grid-template-columns: repeat(3, auto); }

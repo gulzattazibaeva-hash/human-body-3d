@@ -22,20 +22,31 @@ export function fabric(u) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying float vPart; varying vec3 vP;
-uniform vec3 uTop, uBottom, uStripe, uVest, uApron, uTie, uGlove; uniform float uHem; uniform vec4 uOn, uFx, uOpen, uBoot, uCollar, uCuff, uSash, uSleeve;
+uniform vec3 uTop, uBottom, uStripe, uVest, uApron, uTie, uGlove; uniform float uHem; uniform vec4 uOn, uFx, uOpen, uBoot, uCollar, uCuff, uSash, uSleeve, uKit, uNum, uSock; uniform sampler2D uNumTex;
 float band(float y, float c, float w) { return step(abs(y - c), w); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   bool torso = vPart < 0.5, arm = vPart > 0.5 && vPart < 1.5, leg = vPart > 1.5 && vPart < 2.5, hand = vPart > 2.5;
   if (hand && uGlove.x < 0.0) discard;
   if (vP.y > (uFx.x > 0.0 ? uFx.x : 1.478) || (arm && vP.y < 0.885) || (leg && vP.y < 0.07)) discard;
-  if (uFx.y > 0.0 && ((arm && vP.y < uFx.y) || (leg && vP.y < uFx.z))) discard;
+  if (uFx.y > 0.0 && ((arm && vP.y < uFx.y) || (leg && vP.y < uFx.z && vP.y > uSock.w))) discard;
   if (uHem > 0.0 && !arm && !hand && vP.y < 0.955 && vP.y > uHem + 0.015) discard; // под юбкой и халатом форма не нужна
   vec3 c = (arm || vP.y > 0.965) ? uTop : uBottom;
   if (hand) c = uGlove;
+  // футбольная форма: полосы (1) или клетка (2), номер и фамилия на спине, номер на груди
+  if (uKit.w > 0.5 && vP.y > 0.985 && !hand && !leg) {
+    vec2 k = floor(vec2(vP.x / 0.046 + 0.5, vP.y / 0.05));
+    if (mod(uKit.w > 1.5 ? k.x + k.y : k.x, 2.0) > 0.5) c = uKit.rgb;
+  }
+  vec2 nq = vP.z < 0.0 ? vec2(0.5 - vP.x / 0.27, (vP.y - 1.1) / 0.3) : vec2(0.5 + vP.x / 0.125, (vP.y - 1.19) / 0.18);
+  float na = texture2D(uNumTex, nq).a;
+  if (uNum.w > 0.5 && torso && !(uKit.w > 1.5 && vP.z >= 0.0) && abs(nq.x - 0.5) < 0.5 && nq.y > 0.0 && nq.y < (vP.z < 0.0 ? 1.0 : 0.74)) {
+    if (uKit.w > 1.5 && vP.z < 0.0) c = uTop; // на клетке номер не прочитать
+    c = mix(c, uNum.rgb, na);
+  }
   if (uOn.y > 0.5 && torso && vP.y > 1.0) c = uVest;
-  if (torso && vP.z > 0.0 && abs(vP.x) < 0.0022 && vP.y > 0.98) c *= 0.6;             // застёжка
-  if (vP.y > 0.955 && vP.y < 0.982 && !arm && !hand) c = uBottom * 0.45;                        // ремень
+  if (uNum.w < 0.5 && torso && vP.z > 0.0 && abs(vP.x) < 0.0022 && vP.y > 0.98) c *= 0.6;             // застёжка
+  if (uNum.w < 0.5 && vP.y > 0.955 && vP.y < 0.982 && !arm && !hand) c = uBottom * 0.45;                        // ремень
   if (uOn.x > 0.5 && !hand) {
     float s = torso ? band(vP.y, 1.09, 0.013) + band(vP.y, 1.21, 0.013) : arm ? band(vP.y, 1.17, 0.013) : band(vP.y, 0.33, 0.014) + band(vP.y, 0.25, 0.014);
     c = mix(c, uStripe, min(s, 1.0));
@@ -55,6 +66,7 @@ float band(float y, float c, float w) { return step(abs(y - c), w); }`)
   if (uSleeve.w > 0.0 && arm) c = uSleeve.rgb;
   if (uSash.w > 0.0 && torso && vP.y > 0.98) { float d = vP.x - (1.2 - vP.y) * 0.62; if (vP.z < 0.0) d = vP.x - (1.2 - vP.y) * 0.5; if (abs(d) < 0.026) c = uSash.rgb * (abs(d) > 0.022 ? 0.8 : 1.0); }
   if (uBoot.w > 0.0 && leg && vP.y < uBoot.w) c = uBoot.rgb;
+  if (uSock.w > 0.0 && leg && vP.y < uSock.w) c = uSock.rgb * (vP.y > uSock.w - 0.012 ? 0.86 : 1.0);
   diffuseColor.rgb = c;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -77,7 +89,18 @@ export function initGear({ scene, structures, body, state, hatY }) {
   u.uOn = { value: new THREE.Vector4() }; // полосы, жилет, фартук, галстук
   // исторический костюм: сапоги (высота), голые руки и ноги (высота обреза), блеск доспеха
   u.uFx = { value: new THREE.Vector4() }; u.uOpen = { value: new THREE.Vector4() }; u.uBelly = { value: 0 }; u.uHem = { value: 0 };
-  for (const k of ['Boot', 'Collar', 'Cuff', 'Sash', 'Sleeve']) u['u' + k] = { value: new THREE.Vector4() };
+  for (const k of ['Boot', 'Collar', 'Cuff', 'Sash', 'Sleeve', 'Kit', 'Num', 'Sock']) u['u' + k] = { value: new THREE.Vector4() };
+
+  // номер и фамилия рисуются на холсте, шейдер формы берёт оттуда только очертания букв
+  const numCv = document.createElement('canvas'); numCv.width = numCv.height = 512;
+  const numTex = new THREE.CanvasTexture(numCv); u.uNumTex = { value: numTex };
+  function drawNumber(num, label) {
+    const x = numCv.getContext('2d'); x.clearRect(0, 0, 512, 512);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.font = '800 400px Inter, Arial, sans-serif'; x.fillText(num, 256, 470, 480);
+    if (label) { x.font = '800 88px Inter, Arial, sans-serif'; x.fillText(label, 256, 108, 490); }
+    numTex.needsUpdate = true;
+  }
 
   // ---------------- форма ----------------
   function buildUniform() {
@@ -295,7 +318,7 @@ export function initGear({ scene, structures, body, state, hatY }) {
     group.visible = !!l;
     for (const m of own) m.visible = !l;
     shoeM.color.copy(shoe0); under.forEach((m, i) => m.color.copy(under0[i]));
-    hatY.value = l && !o.noHat && !['none', 'phones', 'space', 'diadem', 'laurel'].includes(l.hat) ? Y0 + 0.012 : 9;
+    hatY.value = l && !o.noHat && !['none', 'phones', 'space', 'diadem', 'laurel', 'headband', 'curls'].includes(l.hat) ? Y0 + 0.012 : 9;
     if (!l) return;
     if (!kit) { kit = buildUniform(); head = measure(); }
     u.uTop.value.set(l.top); u.uBottom.value.set(l.bottom);
@@ -304,6 +327,8 @@ export function initGear({ scene, structures, body, state, hatY }) {
     shoeM.color.set(l.shoes);
     vec('uOpen', l.open && l.open[0], l.open && l.open[1]); vec('uBoot', l.boots && l.boots[0], l.boots && l.boots[1]);
     vec('uCollar', l.collar, 1); vec('uCuff', l.cuff, 1); vec('uSash', l.sash, 1); vec('uSleeve', l.sleeve, 1);
+    vec('uKit', l.kit && l.kit[0], l.kit && l.kit[1]); vec('uNum', l.num && l.numC, 1); vec('uSock', l.sock, 0.43);
+    if (l.num) drawNumber(l.num, l.label);
     u.uFx.value.set(o.hero ? 1.502 : 0, l.bare ? l.bare[0] : 0, l.bare ? l.bare[1] : 0, l.metal || 0);
     u.uHem.value = l.skirt ? l.skirt[1] : 0;
     if (o.hero) under.forEach((m, i) => m.color.set(l.shoes).multiplyScalar(i ? 0.8 : 0.55));
