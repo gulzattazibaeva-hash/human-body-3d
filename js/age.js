@@ -35,6 +35,44 @@ const C = {
   old: curve([0, 0, 0, 0, 0, 0, 0.02, 0.3, 0.66, 0.86, 1]),
 };
 
+// ---------------- размер органов ----------------
+// Масса (г) в 1, 5, 10, 15 лет и у взрослого — справочные значения ICRP Publication 89, таблица 2.8 (мужчины; отдельно —
+// взрослая женщина). После 30 лет: печень −3 г и селезёнка −1 г в год (PMC2692775), почки −10…30 % к 70–80 годам (PMC9737118).
+// Для остальных органов надёжных чисел о старости не нашлось: после 30 лет масса не меняется. После 85 лет — наше продолжение тренда.
+const B = [1, 5, 10, 15, 30, 50, 70, 85, 100];
+const mass = (v, woman) => { const f = interp(B.map((a, i) => [a, v[Math.min(i, v.length - 1)]])); return { at: (a) => f(a), woman: woman / v[4] }; };
+const kidneys = mass([35, 55, 90, 125, 155, 150, 130, 120, 112], 137.5), lungs = mass([75, 150, 250, 450, 600], 475);
+const MASS = {
+  liver: mass([330, 570, 830, 1300, 1800, 1740, 1680, 1635, 1590], 1400),
+  spleen: mass([29, 50, 80, 130, 150, 130, 110, 95, 80], 130),
+  pancreas: mass([20, 35, 60, 110, 140], 120),
+  stomach: mass([20, 50, 85, 120, 150], 140),
+  smallIntestine: mass([85, 220, 370, 520, 650], 600),
+  largeIntestine: mass([50, 120, 210, 300, 370], 360),
+  adrenals: mass([4, 5, 7, 10, 14], 13),
+  bladder: mass([9, 16, 25, 40, 50], 40),
+  gallbladder: mass([9.4, 17.6, 30.4, 52.7, 68], 56),
+  thyroid: mass([1.8, 3.4, 7.9, 12, 20], 17),
+  kidneyR: kidneys, kidneyL: kidneys, lungR: lungs, lungL: lungs,
+  brain: { at: C.brain }, heart: { at: C.heart },
+};
+// примерная масса органа в этом возрасте, г (null — нет надёжных чисел)
+export function organMass(id, age, fem = false) {
+  const m = MASS[id];
+  if (!m || !m.woman) return null;
+  const g = m.at(age) * (fem ? K(age, m.woman) : 1);
+  return g < 20 ? Math.round(g) : g < 200 ? Math.round(g / 5) * 5 : Math.round(g / 10) * 10;
+}
+// Тело растёт целиком (таблицы ниже), а эта поправка доводит орган до его собственного размера:
+// мозг растёт быстрее тела, печень и почки у ребёнка крупнее, у пожилых часть органов меньше
+function ownSize(T, id, age, y) {
+  const m = MASS[id];
+  if (!m || age === ADULT_AGE) return 1;
+  const i = Math.max(0, Math.min(N, Math.round(y / STEP)));
+  const want = Math.cbrt(m.at(age) / m.at(ADULT_AGE)), body = Math.cbrt(T.gx[i] * T.gz[i] * T.fy[i]);
+  return Math.max(0.8, Math.min(id === 'heart' ? 1.04 : 1.14, want / body)); // крупнее нельзя: орган упрётся в соседей
+}
+
 const STAGES = [
   [2, 'Младенчество', 'Голова — почти четверть роста, а ноги короткие. Роднички черепа ещё закрываются, сердце бьётся почти вдвое чаще, чем у взрослого.'],
   [6, 'Раннее детство', 'Мозг растёт быстрее всего тела: к 6 годам он достигает около 90% взрослой массы.'],
@@ -288,10 +326,15 @@ export function initAge(body) {
   function capture(mesh) {
     const g = mesh.geometry, { P, N: Q } = worldOf(mesh);
     if (skin.has(mesh)) g.setAttribute('aRest', new THREE.BufferAttribute(P, 3));
-    return { mesh, P, Q, box: new THREE.Box3(), soft: false };
+    return { mesh, P, Q, box: new THREE.Box3(), soft: false, id: null, mid: null };
   }
   const items = new Map(); // структура → меши
   for (const s of structures.values()) { const l = s.meshes.map(capture); for (const it of l) it.soft = +(s.id === 'skin' || s.systems[0] === 'muscles'); items.set(s, l); }
+  for (const [s, l] of items) if (MASS[s.id]) { // парные надпочечники и доли щитовидной железы растут каждый на своём месте
+    const all = new THREE.Box3(), v = new THREE.Vector3();
+    for (const it of l) { it.own = new THREE.Box3(); for (let i = 0; i < it.P.length; i += 3) it.own.expandByPoint(v.fromArray(it.P, i)); all.union(it.own); }
+    for (const it of l) { it.id = s.id; it.mid = (s.id === 'adrenals' ? it.own : all).getCenter(new THREE.Vector3()); }
+  }
   const clothItems = [];
   clothes.traverse((m) => { if (m.isMesh) clothItems.push(Object.assign(capture(m), { soft: 2 })); });
   for (const m of structures.get('skin').materials) agePatch(m, uniforms);
@@ -322,12 +365,14 @@ export function initAge(body) {
 
   function apply(it) {
     const { mesh, P, Q, box } = it, g = mesh.geometry;
+    let r = 1, cx = 0, cy = 0, cz = 0; // собственный размер органа — вокруг его середины
+    if (it.mid) { r = ownSize(T, it.id, age, it.mid.y); warpF(it.soft, it.mid.x, it.mid.y, it.mid.z, 0, 1, 0); cx = o[0] * (1 - r); cy = o[1] * (1 - r); cz = o[2] * (1 - r); }
     const pa = g.attributes.position, na = g.attributes.normal, p = pa.array, n = na ? na.array : null;
     const e = inv.copy(mesh.matrixWorld).invert().elements, m = mesh.matrixWorld.elements;
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
     for (let i = 0; i < P.length; i += 3) {
       warpF(it.soft, P[i], P[i + 1], P[i + 2], Q ? Q[i] : 0, Q ? Q[i + 1] : 1, Q ? Q[i + 2] : 0);
-      const x = o[0], y = o[1], z = o[2];
+      const x = o[0] * r + cx, y = o[1] * r + cy, z = o[2] * r + cz;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
       p[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
       p[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
