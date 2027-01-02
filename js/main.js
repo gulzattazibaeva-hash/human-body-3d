@@ -21,7 +21,7 @@ import { initApart } from './apart.js';
 import { openNumbers } from './numbers.js';
 import { shareLink } from './share.js';
 import { WOMAN_FACTS, WOMAN_NOTE } from './woman.js';
-import { initAge, ageInfo, yearsWord, ADULT_AGE, WORN } from './age.js';
+import { initAge, ageInfo, organMass, yearsWord, ADULT_AGE, WORN } from './age.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -412,7 +412,25 @@ function resetView() { if (apart && apart.on && apart.want) apart.home(); else f
 
 // ---------------- возраст ----------------
 const ageCam = (H) => ({ y: 0.9 * H / 1.75, k: 0.42 + 0.58 * H / 1.75 }); // ребёнка показываем чуть ближе
+// орган крупным планом: рост меняется — камера едет за органом, не приближаясь, чтобы было видно, как он растёт
+let follow = null;
+const midOf = (s) => s.box.getCenter(new THREE.Vector3());
+function followOrgan() {
+  const s = state.selected && structures.get(state.selected);
+  if (!s || game.active || (lab && lab.active) || (tour && tour.active) || (apart && apart.on)) return;
+  if (!follow || follow.s !== s) { const c = midOf(s); if ((tween ? tween.t1 : controls.target).distanceTo(c) > 0.3) return; follow = { s, c }; }
+  clearTimeout(follow.timer);
+  follow.timer = setTimeout(() => {
+    const f = follow; follow = null;
+    if (!f || state.selected !== f.s.id) return;
+    ager.flush();
+    const d = midOf(f.s).sub(f.c);
+    flyTo((tween ? tween.p1 : camera.position).clone().add(d), (tween ? tween.t1 : controls.target).clone().add(d), 450);
+    wake();
+  }, 250);
+}
 function setAge(a, { now = false } = {}) {
+  followOrgan();
   const old = HOME.target.clone(), oldD = HOME.pos.distanceTo(HOME.target);
   body.hold(() => ager.set(a, { now, full: !!(lab && lab.active) }));
   const info = ageInfo(ager.age, ager.fem), cam = ageCam(info.height / 100);
@@ -434,9 +452,14 @@ function setAge(a, { now = false } = {}) {
   $('#ageWord').textContent = yearsWord(ager.age);
   $('#ageStage').textContent = info.stage;
   $('#ageFact').textContent = info.fact;
-  $('#ageStats').innerHTML = [['Рост', info.height + ' см'], ['Вес', info.weight + ' кг'], ['Пульс', info.hr + '/мин'], ['Дыхание', info.rr + '/мин'], ['Мозг', info.brain + ' г'], ['Сердце', info.heart + ' г']]
-    .map(([k, v]) => `<span>${k} <b>≈ ${v}</b></span>`).join('');
+  renderStats();
   document.querySelectorAll('#ageChips button').forEach((b) => b.classList.toggle('on', +b.dataset.age === ager.age));
+}
+// числа под ползунком; у выбранного органа — ещё и его масса в этом возрасте
+function renderStats() {
+  const info = ageInfo(ager.age, ager.fem), s = state.selected && structures.get(state.selected), m = s && organMass(s.id, ager.age, ager.fem);
+  $('#ageStats').innerHTML = [...(m ? [[s.data.name, m + ' г']] : []), ['Рост', info.height + ' см'], ['Вес', info.weight + ' кг'], ['Пульс', info.hr + '/мин'], ['Дыхание', info.rr + '/мин'], ['Мозг', info.brain + ' г'], ['Сердце', info.heart + ' г']]
+    .map(([k, v]) => `<span>${k} <b>≈ ${v}</b></span>`).join('');
 }
 function setupAge() {
   const chips = $('#ageChips');
@@ -773,7 +796,7 @@ function portraitOf(s, cv) {
   for (const q of structures.values()) { for (const m of q.meshes) { m.visible = q === s && meshOn(m); m.castShadow = m.visible; } for (const e of q.extras) e.visible = false; }
   const keep = [...s.materials].map((m) => [m, m.opacity, m.userData.lens.value, m.depthWrite]);
   // орган ещё проявляется: без записи глубины задние части рисовались бы поверх передних
-  for (const [m] of keep) { m.opacity = m.userData.baseOpacity; if (s.id === 'heart') m.depthWrite = true; m.userData.lens.value = 0; }
+  for (const [m] of keep) { m.opacity = m.userData.baseOpacity; if (REAL.has(s.id)) m.depthWrite = true; m.userData.lens.value = 0; }
   setHighlight(s, 0);
   const w = Math.min(cv.width, canvas.width), h = Math.min(cv.height, canvas.height), pr = renderer.getPixelRatio();
   const c = s.box.getCenter(new THREE.Vector3()), q = s.box.getSize(new THREE.Vector3()), back = s.data.view === 'back' ? -1 : 1;
@@ -999,8 +1022,11 @@ function setupSearch() {
   });
 }
 
+// форма взята из BodyParts3D (см. THIRD_PARTY.md), остальное построено кодом
+const REAL = new Set(['heart', 'brain', 'lungR', 'lungL', 'diaphragm', 'liver', 'gallbladder', 'stomach', 'smallIntestine', 'largeIntestine', 'pancreas', 'spleen', 'kidneyR', 'kidneyL', 'adrenals', 'ureters', 'bladder']);
 // ---------------- информационная панель ----------------
 function renderInfo() {
+  if (ager) renderStats();
   const box = $('#infoBody'), empty = $('#infoEmpty'), panel = $('#info');
   if (!state.selected) { state.portraitOf = null; box.hidden = true; empty.hidden = false; panel.classList.remove('open'); return; }
   const s = structures.get(state.selected), d = s.data;
@@ -1030,8 +1056,8 @@ function renderInfo() {
     ${sec('location')}${sec('anatomy')}${sec('functions')}${sec('how')}${sec('interactions')}
     ${related.length ? `<div class="info-sec"><h5>Связанные структуры</h5><div class="related">${related.map((r) => `<button class="chip" data-rel="${r}">${esc(DATA[r].name)}</button>`).join('')}</div></div>` : ''}
     ${sec('facts', 'fact')}${sec('size')}${sec('failure')}
-    ${s.id === 'heart' ? '<p class="disclaimer">Форма сердца взята из открытой анатомической модели BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, с изменениями. Цвета условные.</p>' : ''}
-    <p class="disclaimer">Образовательная информация. Модель процедурная и упрощённая: формы и пропорции переданы схематично. Не является медицинской консультацией.</p>`;
+    ${REAL.has(s.id) ? '<p class="disclaimer">Форма этого органа взята из открытой анатомической модели BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, с изменениями. Цвета условные.</p>' : ''}
+    <p class="disclaimer">Образовательная информация. Органы сделаны по открытой анатомической модели, остальное упрощено. Размеры и цвета примерные. Не является медицинской консультацией.</p>`;
   box.hidden = false; empty.hidden = true; panel.classList.add('open');
   if (old) $('#infoPic').replaceWith(old); else { portrait(s, $('#infoPic')); state.portraitOf = s.id; }
   box.scrollTop = 0; panel.scrollTop = 0;

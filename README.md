@@ -62,8 +62,8 @@ Both are in Russian.
 
 ## How it is made
 
-- **Almost everything is generated in code.** There are no image textures or audio files. The one exception is the shape of the heart: it comes from the open anatomical model BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP, modified ([details](THIRD_PARTY.md)). The body, the fur, the music and the dance moves are all JavaScript.
-- **One file.** The whole site builds into a single `index.html` of about 3.2 MB for each language. Download it, double-click it, and it runs without a server.
+- **Almost everything is generated in code.** There are no image textures or audio files. The one exception is the shape of the heart, brain, lungs and most other organs: it comes from the open anatomical model BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP, modified ([details](THIRD_PARTY.md)). The body, the fur, the music and the dance moves are all JavaScript.
+- **One file.** The whole site builds into a single `index.html` of about 3.7 MB for each language. Download it, double-click it, and it runs without a server.
 - **No framework.** Plain JavaScript modules and [Three.js](https://threejs.org) 0.160.
 - **Tuned for weak devices.** The site picks a graphics level by itself, and it stops redrawing when nothing moves.
 
@@ -81,6 +81,6 @@ A map of all source files is in the [Russian README](README.ru.md#структу
 
 ## Good to know
 
-Apart from the heart, the model is built from simple shapes for learning. It is not a medical atlas, and the Lab is a teaching simulation, not a diagnosis. In a real emergency, call your local emergency number (112 in many countries).
+Apart from the organs, the model is built from simple shapes for learning. It is not a medical atlas, and the Lab is a teaching simulation, not a diagnosis. In a real emergency, call your local emergency number (112 in many countries).
 
 **If you like the project, give it a ⭐. It helps other people find it.**

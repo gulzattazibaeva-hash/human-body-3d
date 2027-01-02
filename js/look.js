@@ -138,11 +138,12 @@ if (vDU.x < 2.0) { float e = min(vDU.x, 1.0 - vDU.x); diffuseColor.rgb = mix(dif
   organ: ['wet', 0.06, 0.5, VEIN(0.45)],
   heart: ['wet', 0.05, 0.6, VEIN(0.8)],
   brain: ['wet', 0.055, 0.35, VEIN(0.6)],
-  lobes: ['cell', 0.055, 0.45, 'diffuseColor.rgb *= 0.86 + 0.26 * dt.b; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.42, 0.46), dt.a * 0.5);'],
+  lobes: ['cell', 0.034, 0.25, 'diffuseColor.rgb *= 0.9 + 0.18 * dt.b; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.48, 0.54), dt.a * 0.28);'],
+  smooth: ['wet', 0.07, 0.35, 'diffuseColor.rgb *= 0.88 + 0.24 * dt.b;'],
   cloth: ['cloth', 0.05, 0.75, 'diffuseColor.rgb *= (0.8 + 0.24 * dt.b) * (0.86 + 0.3 * dt.a); diffuseColor.rgb += diffuseColor.rgb * 0.7 * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);'],
   plain: ['skin', 0.02, 0, ''],
 };
-const ORGAN = { heart: 'heart', brain: 'brain', lungR: 'lobes', lungL: 'lobes', liver: 'lobes', spleen: 'lobes', kidneyR: 'lobes', kidneyL: 'lobes', pancreas: 'lobes', thyroid: 'lobes', adrenals: 'lobes' };
+const ORGAN = { heart: 'heart', brain: 'brain', lungR: 'lobes', lungL: 'lobes', liver: 'smooth', spleen: 'smooth', kidneyR: 'smooth', kidneyL: 'smooth', pancreas: 'lobes', thyroid: 'lobes', adrenals: 'lobes' };
 const lens = { value: new THREE.Vector3(-1e4, -1e4, 0) };
 
 export function dress(m, kind) {

@@ -149,7 +149,7 @@ Human Body Lab — тело человека изнутри в 3D	Human Body Lab
 ◉ Изолировать	◉ Isolate
 ⊘ Скрыть	⊘ Hide
 Связанные структуры	Related structures
-Образовательная информация. Модель процедурная и упрощённая: формы и пропорции переданы схематично. Не является медицинской консультацией.	For learning only. The model is generated in code and simplified: shapes and proportions are schematic. This is not medical advice.
+Образовательная информация. Органы сделаны по открытой анатомической модели, остальное упрощено. Размеры и цвета примерные. Не является медицинской консультацией.	For learning only. The organs follow an open anatomical model; the rest is simplified. Sizes and colours are approximate. This is not medical advice.
 » скрыт(а). Вернуть — кнопкой «Показать скрытые объекты».	” is hidden. Bring it back with “Show hidden objects”.
 Женщина	Female
 Возраст женщины	The woman’s age
@@ -1847,7 +1847,16 @@ FPS — сколько кадров в секунду рисует устрой�
 Устье нижней полой вены	Opening of the inferior vena cava
 Огибающая ветвь левой коронарной артерии	Circumflex branch of the left coronary artery
 Вены сердца	Cardiac veins
-Форма сердца взята из открытой анатомической модели BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, с изменениями. Цвета условные.	The shape of the heart comes from the open anatomical model BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, modified. Colours are illustrative.
+Правое лёгкое, верхняя доля	Right lung, upper lobe
+Правое лёгкое, средняя доля	Right lung, middle lobe
+Правое лёгкое, нижняя доля	Right lung, lower lobe
+Левое лёгкое, верхняя доля	Left lung, upper lobe
+Левое лёгкое, нижняя доля	Left lung, lower lobe
+Тощая кишка	Jejunum
+Подвздошная кишка	Ileum
+Ободочная кишка	Colon
+Прямая кишка	Rectum
+Форма этого органа взята из открытой анатомической модели BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, с изменениями. Цвета условные.	The shape of this organ comes from the open anatomical model BodyParts3D, © The Database Center for Life Science, CC BY‑SA 2.1 JP, modified. Colours are illustrative.
 Желудок: кардия, дно, тело, привратник	Stomach: cardia, fundus, body, pylorus
 Печень: правая и левая доли	Liver: right and left lobes
 Поджелудочная железа: головка, тело, хвост	Pancreas: head, body, tail
