@@ -53,6 +53,13 @@ There is no App Store download: the app is installed straight from the site.
 
 There is also an X-ray lens, a 42-question quiz with pictures, a photo button and a hidden secret. The secret is up to you to find.
 
+## Two more games
+
+Both are in Russian.
+
+- 🚀 **[Ключ на старт (Ready for launch)](https://gulzattazibaeva-hash.github.io/human-body-3d/app/klyuch-na-start/)**: build a rocket and send it to the Moon, Mars and beyond.
+- 🌍 **[Земля во времени (Earth through time)](https://gulzattazibaeva-hash.github.io/human-body-3d/app/zemlya-vo-vremeni/)**: spin the planet, move through time and land in any era.
+
 ## How it is made
 
 - **Almost everything is generated in code.** There are no image textures or audio files. The one exception is the shape of the heart: it comes from the open anatomical model BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP, modified ([details](THIRD_PARTY.md)). The body, the fur, the music and the dance moves are all JavaScript.

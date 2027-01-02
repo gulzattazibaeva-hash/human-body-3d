@@ -1,0 +1,37 @@
+# Сборка программы для Windows (HumanBody3D.exe) и архива с сайтом при каждом обновлении.
+# Готовые файлы прикрепляются к выпуску v1.0 (раздел Releases).
+name: Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать программу
+        run: python build_exe.py
+
+      - name: Собрать архив
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory HumanBody3D/en | Out-Null
+          Copy-Item index.html HumanBody3D/
+          Copy-Item THIRD_PARTY.md HumanBody3D/
+          Copy-Item en/index.html, en/here.js HumanBody3D/en/
+          Compress-Archive HumanBody3D HumanBody3D.zip
+
+      - name: Прикрепить к выпуску v1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0 HumanBody3D.exe HumanBody3D.zip --clobber
